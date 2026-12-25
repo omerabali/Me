@@ -11,6 +11,9 @@ import { GithubIcon } from './Icons';
 import { useTranslation } from '../../lib/i18n/LanguageContext';
 import { getLocalizedCategory } from '../../lib/i18n/projectLocalizer';
 import type { Project } from '../../types/project';
+import aiMediumShot from '../../assets/projects/ai-medium.webp';
+import beaconShot from '../../assets/projects/beacon.webp';
+import skillIdentityShot from '../../assets/projects/skill-identity.webp';
 
 interface EditorialProjectShowcaseProps {
   project: Project;
@@ -23,13 +26,13 @@ function getProjectScreenshot(project: Project): string {
   }
   const key = (project.slug || project.name || '').toLowerCase();
   if (key.includes('staj22001') || key.includes('beacon') || key.includes('rag')) {
-    return '/project-beacon.png';
+    return beaconShot;
   }
   if (key.includes('skill-identity') || key.includes('identity')) {
-    return '/project-skill-identity.png';
+    return skillIdentityShot;
   }
   if (key.includes('medium') || key.includes('ai-medium') || key.includes('creator')) {
-    return '/project-ai-medium.png';
+    return aiMediumShot;
   }
   return project.image_url || '';
 }

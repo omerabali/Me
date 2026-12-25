@@ -104,6 +104,8 @@ class AdminAuthResponse(BaseModel):
     authenticated: bool
     username: str = "admin"
     message: Optional[str] = None
+    # Yalnızca girişte dolar: site ile API farklı adresteyse tarayıcı CSRF çerezini okuyamaz
+    csrf_token: Optional[str] = None
 
 
 class HealthResponse(BaseModel):

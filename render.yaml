@@ -1,6 +1,6 @@
 # Render Blueprint — yalnızca backend API
 # Frontend: Vercel (+ custom domain)
-# Secret env'leri Dashboard'dan doldur (ALLOWED_ORIGINS = Vercel domain)
+# Secret env'leri Dashboard'dan doldur
 
 services:
   - type: web
@@ -23,7 +23,7 @@ services:
         value: omerabali
       - key: GITHUB_AUTO_SYNC
         value: "false"
-      # Örnek: https://senin-domain.com,https://xxx.vercel.app
+      # Yalnızca GitHub Pages adresi: https://omerabali.github.io (Vercel'deki site için gerekmez)
       - key: ALLOWED_ORIGINS
         sync: false
       - key: DATABASE_URL

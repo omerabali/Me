@@ -75,6 +75,7 @@ async def login(req: AdminLoginRequest, request: Request, response: Response):
         authenticated=True,
         username="admin",
         message="Giriş başarılı.",
+        csrf_token=csrf,
     )
 
 

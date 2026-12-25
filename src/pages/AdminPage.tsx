@@ -25,6 +25,7 @@ import {
   reorderAdminProjects,
   updateAdminProject,
 } from '../lib/apiClient';
+import { moveVisible } from '../lib/moveVisible';
 import { extractMetaFromReadme } from '../lib/readmeMeta';
 import type { AdminProject } from '../types/project';
 
@@ -55,7 +56,8 @@ function slugify(text: string): string {
     .map((c) => trMap[c] || c)
     .join('')
     .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
+    // Alt çizgi korunur: "quiz_app" gibi mevcut adresler kaydederken değişmesin
+    .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
   return cleaned || 'proje';
@@ -88,6 +90,7 @@ export const AdminPage: React.FC = () => {
   // Projects state
   const [projects, setProjects] = useState<AdminProject[]>([]);
   const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<number | 'new' | null>(null);
 
@@ -119,16 +122,22 @@ export const AdminPage: React.FC = () => {
 
   // Initial Auth Check
   useEffect(() => {
-    checkAdminAuth().then((res) => {
-      setAuthenticated(res.authenticated);
-      if (res.authenticated) {
-        loadProjectsList();
-      }
-    });
+    checkAdminAuth()
+      .then((res) => {
+        setAuthenticated(res.authenticated);
+        if (res.authenticated) {
+          loadProjectsList();
+        }
+      })
+      .catch(() => {
+        setAuthenticated(false);
+        setAuthError('Sunucuya ulaşılamadı. Uykudan uyanıyor olabilir; bir dakika sonra tekrar deneyin.');
+      });
   }, []);
 
   const loadProjectsList = async () => {
     setLoading(true);
+    setListError(null);
     try {
       const data = await fetchAdminProjects();
       setProjects(data);
@@ -137,6 +146,7 @@ export const AdminPage: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Admin projeleri getirilemedi:', err);
+      setListError(err.message || 'Projeler yüklenemedi.');
     } finally {
       setLoading(false);
     }
@@ -158,9 +168,13 @@ export const AdminPage: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    await logoutAdmin();
-    setAuthenticated(false);
-    setPassword('');
+    try {
+      await logoutAdmin();
+      setAuthenticated(false);
+      setPassword('');
+    } catch (err: any) {
+      alert(`Hata: ${err.message}`);
+    }
   };
 
   const loadProjectIntoForm = (p: AdminProject) => {
@@ -238,7 +252,8 @@ export const AdminPage: React.FC = () => {
         if (force || !formTitleEn.trim()) {
           setFormTitleEn(meta.title);
         }
-        if (force || !formSlug.trim() || selectedId === 'new') {
+        // Mevcut projenin adresi README başlığına göre değişmesin
+        if (!formSlug.trim() || selectedId === 'new') {
           setFormSlug(slugify(meta.title));
         }
       }
@@ -362,7 +377,8 @@ export const AdminPage: React.FC = () => {
       cover_image_url: formCoverImageUrl.trim() || null,
       stars: Number(formStars) || 0,
       forks: Number(formForks) || 0,
-      sort_order: Number(formSortOrder) || 0,
+      // Mevcut projenin sırası oklarla değişir; formdaki eski değer o sırayı geri almasın
+      sort_order: selectedId === 'new' ? Number(formSortOrder) || 0 : undefined,
       is_published: isPub,
       readme_markdown: normalizedMarkdown,
     };
@@ -427,19 +443,9 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  const handleMoveOrder = async (index: number, direction: 'up' | 'down') => {
-    if (
-      (direction === 'up' && index === 0) ||
-      (direction === 'down' && index === projects.length - 1)
-    ) {
-      return;
-    }
-
-    const newProjects = [...projects];
-    const targetIndex = direction === 'up' ? index - 1 : index + 1;
-    const temp = newProjects[index];
-    newProjects[index] = newProjects[targetIndex];
-    newProjects[targetIndex] = temp;
+  const handleMoveOrder = async (id: number, direction: 'up' | 'down') => {
+    const newProjects = moveVisible(projects, filteredProjects, id, direction);
+    if (newProjects === projects) return;
 
     // sort_order değerlerini yeniden ata
     const reorderPayload = newProjects.map((p, idx) => ({
@@ -587,6 +593,8 @@ export const AdminPage: React.FC = () => {
           <div className="flex-1 overflow-y-auto divide-y divide-rule/60 p-2 space-y-1">
             {loading ? (
               <div className="p-8 text-center text-xs text-ink-3">Projeler yükleniyor...</div>
+            ) : listError ? (
+              <div className="p-8 text-center text-xs text-rose-500">{listError}</div>
             ) : filteredProjects.length === 0 ? (
               <div className="p-8 text-center text-xs text-ink-3">Proje bulunamadı.</div>
             ) : (
@@ -637,7 +645,7 @@ export const AdminPage: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleMoveOrder(index, 'up');
+                          handleMoveOrder(p.id, 'up');
                         }}
                         disabled={index === 0}
                         className="rounded p-1 hover:bg-paper disabled:opacity-20 cursor-pointer"
@@ -649,9 +657,9 @@ export const AdminPage: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleMoveOrder(index, 'down');
+                          handleMoveOrder(p.id, 'down');
                         }}
-                        disabled={index === projects.length - 1}
+                        disabled={index === filteredProjects.length - 1}
                         className="rounded p-1 hover:bg-paper disabled:opacity-20 cursor-pointer"
                         title="Aşağı taşı"
                       >

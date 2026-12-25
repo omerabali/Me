@@ -10,6 +10,7 @@ import rehypeHighlight from 'rehype-highlight';
 import 'highlight.js/styles/github-dark.css';
 import 'remark-github-blockquote-alert/alert.css';
 import { Check, Copy, ImageOff } from 'lucide-react';
+import { nodeText } from '../../lib/nodeText';
 import { resolveUrl, getImageFallbackUrls } from '../../lib/urlResolver';
 
 export interface ReadmeViewProps {
@@ -148,7 +149,7 @@ const rehypeResolveUrlsPlugin = (ctx: { owner: string; repo: string }) => () => 
 /**
  * Resim bileşeni: jsDelivr -> raw.githubusercontent -> Hata Kutusu fallback zinciri
  */
-function MarkdownImage({ src, alt, 'data-fallback': dataFallback, ...rest }: any) {
+function MarkdownImage({ node: _node, src, alt, 'data-fallback': dataFallback, ...rest }: any) {
   const [currentSrc, setCurrentSrc] = useState(src);
   const [hasFailed, setHasFailed] = useState(false);
   const triedFallback = useRef(false);
@@ -280,7 +281,7 @@ function MermaidBlock({ code }: { code: string }) {
  */
 function CodeBlock({ children, className, ...props }: any) {
   const [copied, setCopied] = useState(false);
-  const textContent = String(children || '').replace(/\n$/, '');
+  const textContent = nodeText(children).replace(/\n$/, '');
   const match = /language-(\w+)/.exec(className || '');
   const lang = match ? match[1] : '';
 
@@ -330,7 +331,8 @@ function CodeBlock({ children, className, ...props }: any) {
   );
 }
 
-export const ReadmeView: React.FC<ReadmeViewProps> = ({
+// memo: sayfadaki başka bir durum değişince README ve Mermaid diyagramları baştan çizilmesin
+export const ReadmeView = React.memo<ReadmeViewProps>(({
   repo,
   md,
   owner = 'omerabali',
@@ -359,16 +361,17 @@ export const ReadmeView: React.FC<ReadmeViewProps> = ({
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
+        // react-markdown her bileşene `node` verir; DOM'a sızmasın diye rest'ten ayrılır
         components={{
           img: MarkdownImage,
           pre: ({ children }: any) => {
             // Kod blokları CodeBlock tarafından ele alınır
             return <>{children}</>;
           },
-          code: ({ className: codeClassName, children, ...props }: any) => {
+          code: ({ node: _node, className: codeClassName, children, ...props }: any) => {
             // react-markdown v10+: `inline` prop yok.
             // Blok: language-* class veya çok satırlı içerik; aksi halde inline (tablodaki `code` dahil).
-            const text = String(children ?? '');
+            const text = nodeText(children);
             const hasLanguage = /language-[\w-]+/.test(codeClassName || '');
             const isBlock = hasLanguage || text.includes('\n');
 
@@ -389,19 +392,19 @@ export const ReadmeView: React.FC<ReadmeViewProps> = ({
               </CodeBlock>
             );
           },
-          table: ({ children, ...props }: any) => (
+          table: ({ node: _node, children, ...props }: any) => (
             <div className="overflow-x-auto my-4 rounded-xl border border-rule">
               <table className="!my-0 w-full" {...props}>
                 {children}
               </table>
             </div>
           ),
-          center: ({ children, ...props }: any) => (
+          center: ({ node: _node, children, ...props }: any) => (
             <div className="text-center my-3" {...props}>
               {children}
             </div>
           ),
-          a: ({ href, children, ...props }: any) => {
+          a: ({ node: _node, href, children, ...props }: any) => {
             const resolved = href ? resolveUrl(href, 'link', context) : '#';
             const isAnchor = resolved.startsWith('#');
             return (
@@ -422,6 +425,6 @@ export const ReadmeView: React.FC<ReadmeViewProps> = ({
       </ReactMarkdown>
     </article>
   );
-};
+});
 
 export default ReadmeView;

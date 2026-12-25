@@ -35,10 +35,10 @@ def normalize_markdown(content: Optional[str]) -> Optional[str]:
 
 
 def slugify(text: str) -> str:
-    """Türkçe karakter destekli temiz slug üretir."""
+    """Türkçe karakter destekli temiz slug üretir. Alt çizgi korunur (örn. quiz_app)."""
     tr_map = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
     cleaned = text.translate(tr_map).lower()
-    cleaned = re.sub(r"[^a-z0-9\-]+", "-", cleaned)
+    cleaned = re.sub(r"[^a-z0-9_\-]+", "-", cleaned)
     cleaned = re.sub(r"-+", "-", cleaned).strip("-")
     return cleaned or "proje"
 
@@ -208,26 +208,29 @@ async def update_project(
             )
         project.slug = clean_slug
 
+    # Formda boşaltılan alan null gelir, gönderilmeyen alan ise bu kümede yer almaz
+    sent = data.model_fields_set
+
     if data.repo_name is not None:
         project.repo_name = data.repo_name.strip()
     if data.title_tr is not None:
         project.title_tr = data.title_tr.strip()
-    if data.title_en is not None:
-        project.title_en = data.title_en.strip() or None
-    if data.description_tr is not None:
-        project.description_tr = data.description_tr.strip() or None
-    if data.description_en is not None:
-        project.description_en = data.description_en.strip() or None
+    if "title_en" in sent:
+        project.title_en = (data.title_en or "").strip() or None
+    if "description_tr" in sent:
+        project.description_tr = (data.description_tr or "").strip() or None
+    if "description_en" in sent:
+        project.description_en = (data.description_en or "").strip() or None
     if data.category is not None:
         project.category = data.category
     if data.tags is not None:
         project.tags = data.tags
     if data.github_url is not None:
         project.github_url = data.github_url.strip()
-    if data.demo_url is not None:
-        project.demo_url = data.demo_url.strip() or None
-    if data.cover_image_url is not None:
-        project.cover_image_url = data.cover_image_url.strip() or None
+    if "demo_url" in sent:
+        project.demo_url = (data.demo_url or "").strip() or None
+    if "cover_image_url" in sent:
+        project.cover_image_url = (data.cover_image_url or "").strip() or None
     if data.stars is not None:
         project.stars = data.stars
     if data.forks is not None:
@@ -239,8 +242,8 @@ async def update_project(
 
     now = datetime.now(timezone.utc)
     # README güncellendiyse
-    if data.readme_markdown is not None:
-        clean_readme = normalize_markdown(data.readme_markdown)
+    if "readme_markdown" in sent:
+        clean_readme = normalize_markdown(data.readme_markdown) or None
         if clean_readme != project.readme_markdown:
             project.readme_markdown = clean_readme
             project.readme_updated_at = now

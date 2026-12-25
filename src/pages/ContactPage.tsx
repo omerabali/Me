@@ -26,6 +26,7 @@ export const ContactPage: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const copyEmail = async () => {
     try {
@@ -59,16 +60,19 @@ export const ContactPage: React.FC = () => {
     if (!validate()) return;
 
     setIsSubmitting(true);
+    setSaveFailed(false);
 
     // 1. Veritabanına (Neon PostgreSQL / API) kaydet
+    let saved = false;
     try {
-      await fetch(`${API_BASE}/api/contact`, {
+      const res = await fetch(`${API_BASE}/api/contact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       });
+      saved = res.ok && (await res.json()).success === true;
     } catch {
-      // Backend kapalıysa bile e-posta akışına devam et
+      // Backend kapalıysa bile e-posta akışına devam et; kaydedilmediği aşağıda gösterilir
     }
 
     // 2. E-posta istemcisini hazırla ve tetikle
@@ -79,7 +83,8 @@ export const ContactPage: React.FC = () => {
 
     window.location.href = `mailto:${SITE.email}?subject=${subject}&body=${body}`;
     setIsSubmitting(false);
-    setSubmitted(true);
+    setSaveFailed(!saved);
+    setSubmitted(saved);
   };
 
   return (
@@ -302,6 +307,15 @@ export const ContactPage: React.FC = () => {
                     <p className="mt-1.5 text-xs font-medium text-red-500">{errors.message}</p>
                   )}
                 </div>
+
+                {saveFailed && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-medium leading-relaxed text-red-500"
+                  >
+                    {t.contact.saveFailed}
+                  </p>
+                )}
 
                 {/* Submit Button */}
                 <button
