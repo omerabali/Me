@@ -36,7 +36,8 @@ assert engine.url.get_backend_name() == "sqlite"
 
 class FakeGitHub:
     def __init__(self):
-        self.repos, self.readmes, self.broken, self.calls = [], {}, set(), []
+        self.repos, self.readmes, self.calls = [], {}, []
+        self.broken, self.api_broken = set(), set()  # README'si raw'dan / API'den alınamayan repolar
         self.list_status = 200
         self.bad_token = False
         self.sites = {}  # canlı adres -> durum kodu, yönlendirme adresi ya da hata
@@ -61,6 +62,11 @@ class FakeGitHub:
                 return httpx.Response(403)
             body = self.readmes.get(parts[1])
             return httpx.Response(200, content=body) if body else httpx.Response(404)
+        if req.url.host == "api.github.com" and parts[-1] == "readme":
+            if parts[2] in self.api_broken:
+                return httpx.Response(403)
+            body = self.readmes.get(parts[2])
+            return httpx.Response(200, content=body) if body else httpx.Response(404)
         if parts[0] == "users":
             if self.list_status != 200:
                 return httpx.Response(self.list_status)
@@ -74,6 +80,7 @@ class FakeGitHub:
             repo = next((r for r in self.repos if r["name"] == parts[2]), None)
             return httpx.Response(200, json=repo) if repo else httpx.Response(404)
         if req.url.host not in ("api.github.com", "raw.githubusercontent.com"):
+            assert "authorization" not in req.headers  # anahtar başka siteye gitmez
             answer = self.sites.get(str(req.url).rstrip("/"))
             if answer is None:
                 raise httpx.ConnectError("böyle bir adres yok")
@@ -93,7 +100,7 @@ def world():
             await c.run_sync(Base.metadata.create_all)
 
     asyncio.run(reset())
-    gs._next_check = gs._EPOCH
+    gs._next_check, gs._rejected_token = gs._EPOCH, None
     settings.GITHUB_TOKEN = ""
     return FakeGitHub()
 
@@ -190,7 +197,7 @@ def test_github_down_changes_nothing(world, status, monkeypatch):
     seed(readme_markdown="# elde")
     world.list_status = status
     r = sync(world)
-    assert r["ok"] is False and ("sınırı" in r["error"]) == (status == 403)
+    assert r["ok"] is False and ("sınırı" in r["error"]) == ("GITHUB_TOKEN" in r["error"]) == (status == 403)
     assert db()["Eski"].is_published and db()["Eski"].readme_markdown == "# elde"
     world.list_status = 200
     world.add("Eski", "# yeni")
@@ -339,6 +346,27 @@ def test_expired_token_falls_back_to_anonymous(world):
     world.add("A", "# a")
     world.bad_token, settings.GITHUB_TOKEN = True, "expired"
     assert sync(world)["added"] == ["A"]
+    assert sum(u.endswith("/languages") for u in world.calls) == 1  # reddedilen anahtar yeniden gönderilmez
+    world.list_status = 403
+    assert "geçerli bir GITHUB_TOKEN" in sync(world)["error"]
+
+
+def test_with_a_token_readmes_come_from_the_api(world):
+    settings.GITHUB_TOKEN = " anahtar\n"  # Render'a yapıştırırken boşluk karışabilir
+    world.add("A", "# a\n\n[Canlı Demo](https://a.vercel.app)")
+    world.add("Yok")
+    world.sites = {"https://a.vercel.app": 200}
+    r = sync(world)
+    assert (r["added"], r["failed"]) == (["A", "Yok"], [])
+    assert db()["A"].demo_url == "https://a.vercel.app"
+    assert not any("raw.githubusercontent.com" in u for u in world.calls)
+    # API o an README'yi vermezse raw'dan alınır; ikisi de vermezse sitedeki kalır
+    world.readmes["A"], world.repos[0]["pushed_at"], world.api_broken = b"# a2", "2026-02-01T00:00:00Z", {"A", "Yok"}
+    world.repos[1]["pushed_at"] = "2026-02-01T00:00:00Z"
+    r = sync(world)
+    assert (r["updated"], r["failed"]) == (["A"], ["Yok"]) and db()["A"].readme_markdown == "# a2"
+    world.list_status = 403
+    assert sync(world)["error"] == "GitHub istek sınırı doldu."
 
 
 def test_readme_encodings():

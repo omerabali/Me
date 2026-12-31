@@ -2,7 +2,9 @@
 GitHub -> veritabanı eşitlemesi (günde bir kez).
 
 - Tetikleme: gün değişince siteye gelen ilk proje isteği. Ziyaretçi yoksa .github/workflows/github-sync.yml aynı isteği atar.
-- README'ler raw.githubusercontent.com'dan alınır; GitHub API'sinin saatlik sınırına (anahtarsız 60) sayılmaz.
+- GITHUB_TOKEN varsa liste de README'ler de onunla alınır (saatte 5000 istek). Render'da gereklidir: sunucunun IP'si başka
+  sitelerle ortak, anahtarsız sınır (IP başına saatte 60) orada çoğu zaman dolu.
+- Anahtar yoksa README'ler API sınırına sayılmayan raw.githubusercontent.com'dan alınır.
 - README alınamazsa sitedeki olduğu gibi kalır, sonraki eşitlemede yeniden denenir. Üzerine asla boş yazılmaz.
 - Mevcut projenin başlığına, açıklamasına, etiketlerine, sırasına ve yayın durumuna dokunulmaz. Eşitlemenin kendi eklediği
   projelerde README değişince kart da yenilenir; panelde değiştirilmiş alan ve panelden kaydedilmiş proje hariç.
@@ -44,6 +46,7 @@ CARD_FIELDS = ("title_tr", "description_tr", "description_en", "category", "tags
 
 _EPOCH = datetime(2000, 1, 1, tzinfo=timezone.utc)
 _next_check = _EPOCH
+_rejected_token: Optional[str] = None  # GitHub'ın kabul etmediği anahtar; sonraki eşitlemede yeniden denenir
 _tasks: set = set()
 
 
@@ -101,13 +104,25 @@ async def _get(client: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:
     raise AssertionError("unreachable")
 
 
+def _token() -> Optional[str]:
+    token = (settings.GITHUB_TOKEN or "").strip()
+    return token if token and token != _rejected_token else None
+
+
+def _limit_text() -> str:
+    """İstek sınırı dolduğunda panelde görünen açıklama."""
+    return "GitHub istek sınırı doldu." if _token() else "GitHub istek sınırı doldu. Render'a geçerli bir GITHUB_TOKEN eklenince düzelir."
+
+
 async def _api(client: httpx.AsyncClient, path: str, accept: str = "application/vnd.github+json", **params) -> httpx.Response:
+    global _rejected_token
     headers = {"Accept": accept}
-    if settings.GITHUB_TOKEN:
-        res = await _get(client, API + path, params=params, headers={**headers, "Authorization": f"Bearer {settings.GITHUB_TOKEN}"})
+    if token := _token():
+        res = await _get(client, API + path, params=params, headers={**headers, "Authorization": f"Bearer {token}"})
         if res.status_code != 401:
             return res
         logger.warning("GITHUB_TOKEN geçersiz veya süresi dolmuş; anahtarsız deneniyor.")
+        _rejected_token = token
     return await _get(client, API + path, params=params, headers=headers)
 
 
@@ -132,13 +147,18 @@ async def _fetch_repos(client: httpx.AsyncClient, owner: str) -> List[Dict[str, 
 
 async def _fetch_readme(client: httpx.AsyncClient, owner: str, repo: str) -> Tuple[bool, Optional[str]]:
     """(alındı_mı, metin). Repoda README yoksa (True, None), ağ veya sınır hatasında (False, None)."""
+    async def ask_api() -> httpx.Response:
+        # Adı readme.md, README.rst, docs/README.md... olsa da bulur
+        return await _api(client, f"/repos/{owner}/{repo}/readme", accept="application/vnd.github.raw+json")
+
     try:
-        res = await _get(client, f"{RAW}/{owner}/{repo}/HEAD/README.md")
-        if res.status_code == 404:
-            # readme.md, README.rst, docs/README.md... adını GitHub'a sor
-            res = await _api(client, f"/repos/{owner}/{repo}/readme", accept="application/vnd.github.raw+json")
+        res = await ask_api() if _token() else None
+        if res is None or res.status_code not in (200, 404):
+            refused, res = res, await _get(client, f"{RAW}/{owner}/{repo}/HEAD/README.md")
             if res.status_code == 404:
-                return True, None
+                res = refused or await ask_api()
+        if res.status_code == 404:
+            return True, None
         if res.status_code != 200:
             logger.warning("README alınamadı: %s (%s)", repo, res.status_code)
             return False, None
@@ -528,15 +548,17 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
 
 async def sync_now(force: bool = False, transport: Optional[httpx.AsyncBaseTransport] = None) -> Optional[Dict[str, Any]]:
     """Zamanı geldiyse (veya force ise) eşitler. Yapacak iş yoksa None döner."""
+    global _rejected_token
     state = await _claim(force)
     if state is None:
         return None
+    _rejected_token = None
     try:
         return await _run(state, transport)
     except Exception as e:
         logger.exception("GitHub eşitlemesi başarısız; sitedeki projeler olduğu gibi kaldı.")
         limited = isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (403, 429)
-        reason = str(e) if isinstance(e, WrongAccount) else "GitHub istek sınırı doldu." if limited else "GitHub'a ulaşılamadı veya beklenmeyen bir hata oluştu."
+        reason = str(e) if isinstance(e, WrongAccount) else _limit_text() if limited else "GitHub'a ulaşılamadı veya beklenmeyen bir hata oluştu."
         result = {"finished_at": _now().isoformat(), "ok": False, "error": reason}
         async with AsyncSessionLocal() as db:
             await _finish(db, {**state, "last": result}, _now() + RETRY_AFTER)
@@ -568,7 +590,7 @@ async def read_repo(name: str, transport: Optional[httpx.AsyncBaseTransport] = N
         if res.status_code == 404:
             return None
         if res.status_code != 200:
-            raise RuntimeError("GitHub istek sınırı doldu, birazdan tekrar deneyin." if res.status_code in (403, 429) else "GitHub yanıt vermedi.")
+            raise RuntimeError(_limit_text() if res.status_code in (403, 429) else "GitHub yanıt vermedi.")
         repo = res.json()
         (_, readme), languages = await asyncio.gather(_fetch_readme(client, owner, repo["name"]), _fetch_languages(client, owner, repo))
         card = card_from_readme(repo, readme, languages)
