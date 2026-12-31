@@ -359,7 +359,7 @@ export const translations: Record<Language, Translations> = {
       bioP2:
         'Python, TypeScript, React, Flutter, Kotlin, Java ve C# ile üretim kalitesinde çözümler yazıyorum. Frontend ve backend’i birlikte ele alıyor; mobil tarafta Flutter/Kotlin, DevOps’ta Docker, AWS, Git ve Linux ile dağıtım süreçlerine de dokunuyorum. Temiz mimari ve ürün odaklı geliştirme benim için temel.',
       bioP3:
-        'Kırklareli Üniversitesi Yazılım Mühendisliği 4. sınıf öğrencisiyim (GPA 3.62 / 4.00). Yukatek Bilişim’de RAG odaklı stajımda STAJ22001 / Beacon platformunu geliştirdim. GitHub’da 60’tan fazla proje ve 400’ün üzerinde algoritma çözümüyle teoriyi sahaya taşıyorum; şu an AI destekli içerik otomasyonu ve akıllı iletişim platformları üzerinde çalışıyorum.',
+        'Kırklareli Üniversitesi Yazılım Mühendisliği 4. sınıf öğrencisiyim (GPA 3.62 / 4.00). YukaTECH’te RAG odaklı stajımda STAJ22001 / Beacon platformunu geliştirdim. GitHub’da 60’tan fazla proje ve 400’ün üzerinde algoritma çözümüyle teoriyi sahaya taşıyorum; şu an AI destekli içerik otomasyonu ve akıllı iletişim platformları üzerinde çalışıyorum.',
       quote:
         'Teorik bilgiyi ticari değeri olan generative AI ve full-stack ürünlere dönüştürmek istiyorum — model, arayüz ve altyapı aynı sistemin parçasıdır.',
       skillsTitle: 'Yetenekler & Uzmanlıklar',
@@ -504,10 +504,10 @@ export const translations: Record<Language, Translations> = {
         'Yazılım mühendisliği stajım, açık kaynaklı ve bağımsız SaaS çözümlerim ile teknoloji yolculuğum.',
       items: [
         {
-          period: '2025 (8 Hafta / 40 İş Günü)',
+          period: 'Haziran — Eylül 2026',
           duration: 'Staj',
           role: 'Yazılım Mühendisliği Stajyeri',
-          company: 'Yukatek Bilişim A.Ş.',
+          company: 'YukaTECH',
           location: 'Hibrit / İstanbul',
           description:
             'Modern web mimarileri, Web Workers ile performans optimizasyonu ve kurumsal seviye RAG (Retrieval-Augmented Generation) tabanlı CV analiz platformu (Beacon) geliştirilmesi.',
@@ -790,7 +790,7 @@ export const translations: Record<Language, Translations> = {
       bioP2:
         'I ship with Python, TypeScript, React, Flutter, Kotlin, Java, and C#. I cover frontend and backend together, build mobile apps with Flutter/Kotlin, and handle DevOps with Docker, AWS, Git, and Linux — grounded in system design, clean architecture, and product-oriented development.',
       bioP3:
-        'I am a 4th-year Software Engineering student at Kırklareli University (GPA 3.62 / 4.00). During my RAG-focused internship at Yukatek Bilişim I built the Beacon platform under STAJ22001. With 60+ GitHub projects and 400+ algorithm solutions, I am currently developing AI-powered content automation and intelligent communication platforms.',
+        'I am a 4th-year Software Engineering student at Kırklareli University (GPA 3.62 / 4.00). During my RAG-focused internship at YukaTECH I built the Beacon platform under STAJ22001. With 60+ GitHub projects and 400+ algorithm solutions, I am currently developing AI-powered content automation and intelligent communication platforms.',
       quote:
         'I want to turn theory into commercially viable generative AI and full-stack products — where model, interface, and infrastructure work as one system.',
       skillsTitle: 'Skills & Capabilities',
@@ -935,10 +935,10 @@ export const translations: Record<Language, Translations> = {
         'Software engineering internship, open-source initiatives, and independent SaaS development journey.',
       items: [
         {
-          period: '2025 (8 Weeks / 40 Days)',
+          period: 'Jun — Sep 2026',
           duration: 'Internship',
           role: 'Software Engineering Intern',
-          company: 'Yukatek Bilişim A.Ş.',
+          company: 'YukaTECH',
           location: 'Hybrid / Istanbul',
           description:
             'Focusing on modern web architectures, Web Workers performance optimization, and engineering the enterprise RAG-based CV analytics platform (Beacon).',
