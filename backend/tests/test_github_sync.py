@@ -493,6 +493,26 @@ def test_empty_repo_waits_and_card_follows_the_readme(world):
     assert read_extras(p.id)["features_tr"] == ["benim"]
 
 
+def test_several_hand_edited_readmes_are_all_kept_on_the_first_sync(world):
+    for n in range(3):
+        seed(slug=f"p{n}", repo_name=f"P{n}", readme_markdown=f"# elle {n}", readme_updated_at=datetime(2026, 6, 1, tzinfo=timezone.utc))
+        world.add(f"P{n}", f"# uzun {n}")
+    r = sync(world)
+    assert r["ok"] and r["kept"] == ["P0", "P1", "P2"]
+    assert manual() == {p.id for p in db().values()}
+
+
+def test_cards_changed_on_the_same_day_do_not_overwrite_each_other(world):
+    world.add("Bir", FIRST)
+    world.add("Iki", FIRST)
+    sync(world)
+    for repo in world.repos:
+        world.readmes[repo["name"]], repo["pushed_at"] = SECOND.encode(), "2026-03-01T00:00:00Z"
+    sync(world)
+    for p in db().values():
+        assert read_extras(p.id)["features_tr"] == ["Tek gelen kutusu", "Hazır yanıtlar"]
+
+
 def test_card_never_changes_for_projects_that_were_already_on_the_site(world):
     seed(readme_markdown="# eski")
     world.add("Eski", FIRST)

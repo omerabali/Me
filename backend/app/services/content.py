@@ -32,6 +32,8 @@ async def set_value(db: AsyncSession, key: str, value: Any) -> None:
         db.add(SiteContentDB(key=key, value=value))
     else:
         row.value = value
+    # Aynı işlemdeki sonraki okuma bu değeri görsün; oturumda autoflush kapalı
+    await db.flush()
 
 
 async def github_settings(db: AsyncSession) -> dict:
