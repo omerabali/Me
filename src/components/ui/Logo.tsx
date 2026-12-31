@@ -1,4 +1,6 @@
 import React from 'react';
+// public/logo-3d-transparent.png'nin küçültülmüş hâli (160 px): ekranda en fazla ~44 px çizilir
+import logo from '../../assets/logo.webp';
 
 interface LogoProps {
   size?: 'sm' | 'md' | 'lg';
@@ -19,7 +21,7 @@ export const Logo: React.FC<LogoProps> = ({ size = 'md', className = '' }) => {
     >
       {/* 360 Derece Kendi Etrafında Dönen Şeffaf 3D Monogram Logo */}
       <img
-        src="/logo-3d-transparent.png"
+        src={logo}
         alt="ÖA Logo"
         className={`${dimensions} object-contain filter drop-shadow-xs transition-all duration-700 ease-in-out group-hover:[transform:rotateY(360deg)_scale(1.1)] group-hover:drop-shadow-md`}
         style={{ transformStyle: 'preserve-3d' }}

@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.security import assert_secure_runtime
-from app.routers import admin_auth, admin_projects, contact, health, projects
+from app.routers import admin_auth, admin_projects, contact, content, health, projects
 
 # Logging configuration
 logging.basicConfig(
@@ -45,12 +45,11 @@ app = FastAPI(
 )
 
 # CORS Middleware (credentials=True for httpOnly cookie auth)
-origins = settings.ALLOWED_ORIGINS if isinstance(settings.ALLOWED_ORIGINS, list) else ["*"]
+# Vercel'deki site ve önizlemeleri burada yer almaz: API'ye kendi /api adresleri üzerinden ulaşırlar (vercel.json).
+# *.vercel.app gibi genel bir izin verme; o adresleri herkes alabilir ve admin oturumunla veri okuyabilir.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
-    # Vercel preview/deploy URL'leri (me-xxxxx.vercel.app) için
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origins=settings.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -102,6 +101,7 @@ app.include_router(projects.router)
 app.include_router(admin_auth.router)
 app.include_router(admin_projects.router)
 app.include_router(contact.router)
+app.include_router(content.router)
 
 
 @app.get("/", tags=["root"])

@@ -1,4 +1,4 @@
-/** Tüm arayüzde paylaşılan tekil kimlik bilgisi kaynağı. */
+/** Hazır kimlik bilgileri. Sayfalar bunu değil, panelde değiştirilenleri de içeren `useTranslation().site`ı kullanır. */
 export const SITE = {
   name: 'Ömer Abalı',
   initials: 'ÖA',
@@ -16,6 +16,8 @@ export const SITE = {
   cvDownloadName: 'Ömer Abalı Cv.pdf',
   github: 'https://github.com/omerabali',
   linkedin: 'https://linkedin.com/in/omerabali',
+  gpa: '3.62',
+  algorithmCount: '400+',
 } as const;
 
 export const NAV_ITEMS = [

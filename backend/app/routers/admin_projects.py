@@ -1,15 +1,17 @@
+import asyncio
 import logging
-import re
 from datetime import datetime, timezone
 from typing import List, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import require_admin, require_admin_csrf
+from app.core.text import normalize_markdown, slugify
 from app.models.db_models import ProjectDB
 from app.models.schemas import (
     ProjectAdmin,
@@ -17,30 +19,11 @@ from app.models.schemas import (
     ProjectUpdate,
     ReorderRequest,
 )
+from app.services import content, github_sync
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/admin/projects", tags=["admin-projects"])
-
-
-def normalize_markdown(content: Optional[str]) -> Optional[str]:
-    """README metnini yalnızca BOM ve satır sonu standardizasyonu için temizler."""
-    if content is None:
-        return None
-    # 1. Başlangıçtaki UTF-8 BOM işaretini kaldır
-    text = content.replace("\ufeff", "")
-    # 2. Windows CRLF satır sonlarını Linux LF formatına dönüştür
-    text = text.replace("\r\n", "\n")
-    return text
-
-
-def slugify(text: str) -> str:
-    """Türkçe karakter destekli temiz slug üretir."""
-    tr_map = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
-    cleaned = text.translate(tr_map).lower()
-    cleaned = re.sub(r"[^a-z0-9\-]+", "-", cleaned)
-    cleaned = re.sub(r"-+", "-", cleaned).strip("-")
-    return cleaned or "proje"
 
 
 @router.get("", response_model=List[ProjectAdmin])
@@ -133,6 +116,9 @@ async def create_project(
     )
 
     db.add(project)
+    await db.flush()
+    if clean_readme:
+        await content.set_manual(db, [project.id], True)
     await db.commit()
     await db.refresh(project)
     logger.info(f"Admin created project: {project.slug} (ID: {project.id})")
@@ -160,6 +146,22 @@ async def create_project(
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
+
+
+@router.get("/github-sync")
+async def github_sync_status(_admin: dict = Depends(require_admin)):
+    """Son GitHub eşitlemesinin sonucu (hiç yapılmadıysa null)."""
+    return {"last": await github_sync.last_result()}
+
+
+@router.post("/github-sync")
+async def run_github_sync(_admin: dict = Depends(require_admin_csrf)):
+    """Günlük eşitlemeyi beklemeden hemen çalıştırır."""
+    try:
+        # shield: panel kapatılsa bile yarıda kesilmesin
+        return {"last": await asyncio.shield(asyncio.create_task(github_sync.sync_now(force=True)))}
+    except github_sync.SyncBusy:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Eşitleme zaten sürüyor, birazdan tekrar bakın.")
 
 
 @router.put("/reorder", status_code=status.HTTP_200_OK)
@@ -208,26 +210,29 @@ async def update_project(
             )
         project.slug = clean_slug
 
+    # Formda boşaltılan alan null gelir, gönderilmeyen alan ise bu kümede yer almaz
+    sent = data.model_fields_set
+
     if data.repo_name is not None:
         project.repo_name = data.repo_name.strip()
     if data.title_tr is not None:
         project.title_tr = data.title_tr.strip()
-    if data.title_en is not None:
-        project.title_en = data.title_en.strip() or None
-    if data.description_tr is not None:
-        project.description_tr = data.description_tr.strip() or None
-    if data.description_en is not None:
-        project.description_en = data.description_en.strip() or None
+    if "title_en" in sent:
+        project.title_en = (data.title_en or "").strip() or None
+    if "description_tr" in sent:
+        project.description_tr = (data.description_tr or "").strip() or None
+    if "description_en" in sent:
+        project.description_en = (data.description_en or "").strip() or None
     if data.category is not None:
         project.category = data.category
     if data.tags is not None:
         project.tags = data.tags
     if data.github_url is not None:
         project.github_url = data.github_url.strip()
-    if data.demo_url is not None:
-        project.demo_url = data.demo_url.strip() or None
-    if data.cover_image_url is not None:
-        project.cover_image_url = data.cover_image_url.strip() or None
+    if "demo_url" in sent:
+        project.demo_url = (data.demo_url or "").strip() or None
+    if "cover_image_url" in sent:
+        project.cover_image_url = (data.cover_image_url or "").strip() or None
     if data.stars is not None:
         project.stars = data.stars
     if data.forks is not None:
@@ -239,11 +244,13 @@ async def update_project(
 
     now = datetime.now(timezone.utc)
     # README güncellendiyse
-    if data.readme_markdown is not None:
-        clean_readme = normalize_markdown(data.readme_markdown)
+    if "readme_markdown" in sent:
+        clean_readme = normalize_markdown(data.readme_markdown) or None
         if clean_readme != project.readme_markdown:
             project.readme_markdown = clean_readme
             project.readme_updated_at = now
+            # Elle yazılan README'yi günlük eşitleme ezmesin; boşaltılırsa yine GitHub'dan dolsun
+            await content.set_manual(db, [project.id], bool(clean_readme))
 
     project.updated_at = now
 
@@ -276,6 +283,39 @@ async def update_project(
     )
 
 
+class ReadmeSource(BaseModel):
+    manual: bool
+
+
+@router.put("/{project_id}/readme-source")
+async def set_readme_source(
+    project_id: int,
+    data: ReadmeSource,
+    db: AsyncSession = Depends(get_db),
+    _admin: dict = Depends(require_admin_csrf),
+):
+    """
+    manual=true: README bundan sonra elle yönetilir, eşitleme dokunmaz.
+    manual=false: README şimdi GitHub'dan alınır ve her gün güncellenmeye devam eder.
+    """
+    project = await db.get(ProjectDB, project_id)
+    if not project:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proje bulunamadı.")
+    if not data.manual:
+        try:
+            readme = await github_sync.pull_readme(project)
+        except RuntimeError:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="GitHub yanıt vermedi, README değişmedi. Birazdan tekrar deneyin.")
+        if readme is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="GitHub'da bu repo açık değil veya README'si yok. README değişmedi.")
+        if readme != project.readme_markdown:
+            project.readme_markdown = readme
+            project.readme_updated_at = datetime.now(timezone.utc)
+    await content.set_manual(db, [project_id], data.manual)
+    await db.commit()
+    return {"manual": data.manual, "readme_markdown": project.readme_markdown}
+
+
 @router.delete("/{project_id}", status_code=status.HTTP_200_OK)
 async def delete_project(
     project_id: int,
@@ -291,6 +331,7 @@ async def delete_project(
             detail=f"ID {project_id} olan proje bulunamadı.",
         )
 
+    await content.set_manual(db, [project_id], False)
     await db.delete(project)
     await db.commit()
     logger.info(f"Admin deleted project ID: {project_id}")

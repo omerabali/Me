@@ -1,5 +1,7 @@
 import type { Project } from '../../types/project';
 import type { Language } from './translations';
+import { PROJECT_OVERRIDES } from '../../config/portfolioProjects';
+import catalog from '../../data/projects.json';
 
 export const CANONICAL_CATEGORIES = ['AI/ML', 'Web', 'Mobile', 'Software'] as const;
 export type CanonicalCategory = (typeof CANONICAL_CATEGORIES)[number];
@@ -13,6 +15,7 @@ export function normalizeCategoryKey(category?: string | null): CanonicalCategor
     c.includes('yapay') ||
     c.includes('öğrenme') ||
     c.includes('görü') ||
+    c.includes('maschinell') ||
     c.includes('intelligence')
   ) {
     return 'AI/ML';
@@ -67,6 +70,7 @@ interface ProjectTextMap {
   features?: string[];
 }
 
+/** Koddaki hazır metinler. Anahtar: küçük harfle GitHub repo adı (birebir eşleşir). */
 const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextMap>>> = {
   'staj22001': {
     tr: {
@@ -326,7 +330,7 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       readme_summary: 'Hochperformante Echtzeit-Chat-Plattform mit Live-Streaming und Raumverwaltung.',
     },
   },
-  'health-insurance-pricing': {
+  'health_insurance_pricing': {
     tr: {
       display_name: 'Health Insurance Pricing AI',
       description: 'Makine öğrenmesi tabanlı sağlık sigortası prim tahminleme ve risk analizi motoru. XGBoost ve FastAPI.',
@@ -446,36 +450,51 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
   },
 };
 
+/** Veritabanına ilk aktarılan (GitHub'dan gelen) değerler, repo adına göre. */
+const IMPORTED = new Map(catalog.map((row) => [row.name.toLowerCase(), row]));
+
+/**
+ * Admin panelinde elle yazılmış metni döndürür. Alan boşsa ya da hâlâ ilk aktarılan
+ * değeri taşıyorsa undefined döner; o zaman koddaki hazır metin kullanılır.
+ */
+function adminText(project: Project, value?: string | null): string | undefined {
+  const repo = project.name.toLowerCase();
+  const override = PROJECT_OVERRIDES[repo];
+  const untouched = [
+    project.name,
+    IMPORTED.get(repo)?.description,
+    override?.display_name,
+    override?.description,
+  ];
+  return value && !untouched.includes(value) ? value : undefined;
+}
+
+/**
+ * Projenin seçilen dildeki hâli. Öncelik: admin'de elle yazılan metin > koddaki hazır metin > veritabanı.
+ * Admin'de Almanca alanı yoktur; İngilizce metin elle yazıldıysa Almanca sayfada da o görünür.
+ */
 export function getLocalizedProject(project: Project, lang: Language): Project {
-  const rawKey = (project.slug || project.name || '').toLowerCase().replace(/_/g, '-');
-  const cleanKey = rawKey.replace(/-/g, '');
+  const repo = project.name.toLowerCase();
+  const curated = PROJECT_TRANSLATIONS[repo]?.[lang];
 
-  let translation = PROJECT_TRANSLATIONS[rawKey]?.[lang] || PROJECT_TRANSLATIONS[cleanKey]?.[lang];
-
-  // Sadece anahtar 3 karakterden büyükse önek araması yap (asla "me" gibi kısa isimleri "readme-genie" ile eşleme!)
-  if (!translation && rawKey.length > 3) {
-    const entry = Object.entries(PROJECT_TRANSLATIONS).find(
-      ([k]) => k.length > 3 && (rawKey === k || rawKey.startsWith(k))
-    );
-    translation = entry?.[1]?.[lang];
-  }
-
-  const localizedCat = getLocalizedCategory(project.category, lang);
-
-  if (!translation) {
-    return {
-      ...project,
-      category: localizedCat,
-    };
-  }
+  const title = lang === 'tr' ? project.title_tr : project.title_en;
+  const description = lang === 'tr' ? project.description_tr : project.description_en;
+  // Türkçe metnin kopyası, İngilizce metin sayılmaz
+  const isTurkishCopy = lang !== 'tr' && description === project.description_tr;
+  const tagsEdited = String(project.tags ?? '') !== String(IMPORTED.get(repo)?.languages ?? '');
 
   return {
     ...project,
-    display_name: translation.display_name || project.display_name || project.name,
-    description: translation.description || project.description,
-    readme_summary: translation.readme_summary || project.readme_summary,
-    tech_stack: translation.tech_stack || project.tech_stack,
-    features: translation.features || project.features,
-    category: localizedCat,
+    display_name:
+      adminText(project, title) || curated?.display_name || title || project.display_name,
+    description:
+      (!isTurkishCopy && adminText(project, description)) ||
+      curated?.description ||
+      description ||
+      project.description,
+    readme_summary: curated?.readme_summary || project.readme_summary,
+    tech_stack: (!tagsEdited && curated?.tech_stack) || project.tech_stack,
+    features: curated?.features || project.features,
+    category: getLocalizedCategory(project.category, lang),
   };
 }

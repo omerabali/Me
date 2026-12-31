@@ -398,15 +398,14 @@
   font-weight: 700;
 }
 
-/* Prose gövde — kod bloğu / hljs span'larına dokunma (aksi halde koyu ink, koyu zeminde kaybolur) */
+/* Prose gövde — kod bloğu / hljs span'larına dokunma (aksi halde koyu ink, koyu zeminde kaybolur).
+   Burada text-align verme: README'deki align="center" ezilir. Varsayılan sola yaslama .readme-view'den gelir. */
 .readme-view :is(p, li, td, th, blockquote) {
   color: var(--color-ink);
-  text-align: left;
 }
 
 .readme-view :is(div):not(.readme-code-block):not(.readme-code-block *) {
   color: var(--color-ink);
-  text-align: left;
 }
 
 .readme-view .readme-code-block,

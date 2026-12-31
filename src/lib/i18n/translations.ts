@@ -29,6 +29,7 @@ export interface CertificateItem {
   issuer: string;
   period: string;
   description: string;
+  file?: string;
 }
 
 export interface HomeServiceItem {
@@ -164,7 +165,13 @@ export interface Translations {
     sending: string;
     successTitle: string;
     successDesc: string;
+    saveFailed: string;
     sendAnother: string;
+  };
+  pageError: {
+    title: string;
+    desc: string;
+    retry: string;
   };
   footer: {
     description: string;
@@ -403,7 +410,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'Makine Öğrenmesi Bootcamp',
           issuer: 'Tech Istanbul',
-          period: '2024',
+          period: '2025',
           description:
             'Derin öğrenme modelleri (CNN, ResNet), PyTorch optimizasyonları, makine öğrenmesi algoritmaları ve uçtan uca AI veri işleme boru hatları geliştirme eğitimi.',
         },
@@ -417,7 +424,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'Algoritma Tasarımı',
           issuer: 'BTK Akademi',
-          period: '2024',
+          period: '2025',
           description:
             'Algoritmik düşünme stratejileri, böl ve yönet (Divide & Conquer), greedy yaklaşımlar ve sistematik problem çözme yöntemleri.',
         },
@@ -431,7 +438,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'Sıfırdan C++ ve Programlama',
           issuer: 'Udemy',
-          period: '2023',
+          period: '2025',
           description:
             'Nesne yönelimli programlama (OOP), dinamik bellek yönetimi (pointers, references), Modern C++ özellikleri ve STL kütüphanesi.',
         },
@@ -548,10 +555,17 @@ export const translations: Record<Language, Translations> = {
       messageMin: 'Mesajınız en az 10 karakter olmalıdır.',
       sendButton: 'Mesajı Gönder',
       sending: 'Kaydediliyor...',
-      successTitle: 'Mesajınız Kaydedildi & İstemciniz Açıldı!',
+      successTitle: 'Mesajınız Kaydedildi!',
       successDesc:
-        'Mesajınız veritabanımıza kaydedildi ve e-posta uygulamanıza taslak olarak aktarıldı.',
+        'E-posta uygulamanız da açıldıysa, hazır taslağı oradan ayrıca gönderebilirsiniz.',
+      saveFailed:
+        'Mesajınız kaydedilemedi. E-posta uygulamanızda açılan taslağı gönderebilir, yukarıdaki adrese yazabilir veya biraz sonra tekrar deneyebilirsiniz.',
       sendAnother: 'Yeni Mesaj Gönder',
+    },
+    pageError: {
+      title: 'Sayfa yüklenemedi',
+      desc: 'Bağlantınızı kontrol edip yeniden deneyin.',
+      retry: 'Yeniden dene',
     },
     footer: {
       description:
@@ -790,7 +804,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'Machine Learning Bootcamp',
           issuer: 'Tech Istanbul',
-          period: '2024',
+          period: '2025',
           description:
             'Intensive training on Deep Learning models (CNN, ResNet), PyTorch optimizations, machine learning algorithms, and end-to-end AI pipelines.',
         },
@@ -804,7 +818,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'Algorithm Design',
           issuer: 'BTK Academy',
-          period: '2024',
+          period: '2025',
           description:
             'Algorithmic thinking strategies, Divide & Conquer paradigms, greedy techniques, and systematic mathematical problem-solving.',
         },
@@ -818,7 +832,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'Learn C++ and Programming from Scratch',
           issuer: 'Udemy',
-          period: '2023',
+          period: '2025',
           description:
             'Object-Oriented Programming (OOP), dynamic memory management (pointers/references), Modern C++ standards, and STL library.',
         },
@@ -935,10 +949,17 @@ export const translations: Record<Language, Translations> = {
       messageMin: 'Your message must be at least 10 characters.',
       sendButton: 'Send Message',
       sending: 'Saving...',
-      successTitle: 'Message Saved & Email Client Opened!',
+      successTitle: 'Message Saved!',
       successDesc:
-        'Your message has been stored in our database and a draft has been prepared in your email app.',
+        'If your email app opened as well, you can also send the prepared draft from there.',
+      saveFailed:
+        'Your message could not be saved. You can send the draft opened in your email app, write to the address above, or try again in a moment.',
       sendAnother: 'Send Another Message',
+    },
+    pageError: {
+      title: 'This page could not be loaded',
+      desc: 'Please check your connection and try again.',
+      retry: 'Try again',
     },
     footer: {
       description:
@@ -1177,7 +1198,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'Machine Learning Bootcamp',
           issuer: 'Tech Istanbul',
-          period: '2024',
+          period: '2025',
           description:
             'Intensivtraining zu Deep-Learning-Modellen (CNN, ResNet), PyTorch-Optimierungen und End-to-End-KI-Datenpipelines.',
         },
@@ -1191,7 +1212,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'Algorithmenentwurf',
           issuer: 'BTK Akademie',
-          period: '2024',
+          period: '2025',
           description:
             'Algorithmische Denkparadigmen, Divide & Conquer, Greedy-Methoden und systematische mathematische Problemlösung.',
         },
@@ -1205,7 +1226,7 @@ export const translations: Record<Language, Translations> = {
         {
           title: 'C++ und Programmierung von Grund auf',
           issuer: 'Udemy',
-          period: '2023',
+          period: '2025',
           description:
             'Objektorientierte Programmierung (OOP), dynamische Speicherverwaltung (Pointers/References), modernes C++ und STL.',
         },
@@ -1322,10 +1343,17 @@ export const translations: Record<Language, Translations> = {
       messageMin: 'Ihre Nachricht muss mindestens 10 Zeichen lang sein.',
       sendButton: 'Nachricht senden',
       sending: 'Wird gespeichert...',
-      successTitle: 'Nachricht gespeichert & E-Mail-Client geöffnet!',
+      successTitle: 'Nachricht gespeichert!',
       successDesc:
-        'Ihre Nachricht wurde in unserer Datenbank gespeichert und ein Entwurf in Ihrer E-Mail-App vorbereitet.',
+        'Falls sich auch Ihre E-Mail-App geöffnet hat, können Sie den vorbereiteten Entwurf zusätzlich von dort senden.',
+      saveFailed:
+        'Ihre Nachricht konnte nicht gespeichert werden. Sie können den Entwurf in Ihrer E-Mail-App senden, an die obige Adresse schreiben oder es gleich noch einmal versuchen.',
       sendAnother: 'Weitere Nachricht senden',
+    },
+    pageError: {
+      title: 'Die Seite konnte nicht geladen werden',
+      desc: 'Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
+      retry: 'Erneut versuchen',
     },
     footer: {
       description:

@@ -103,7 +103,7 @@ async def init_db():
     try:
         async with engine.begin() as conn:
             # Import models here to ensure they are registered with Base.metadata
-            from app.models.db_models import ProjectDB, ContactMessageDB, SiteMetricDB  # noqa: F401
+            from app.models.db_models import ProjectDB, ContactMessageDB, SiteContentDB, SiteFileDB, SiteMetricDB  # noqa: F401
             await conn.run_sync(Base.metadata.create_all)
         logger.info("Database schema initialized successfully (Neon PostgreSQL / Async DB).")
     except Exception as e:

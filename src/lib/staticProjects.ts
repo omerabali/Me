@@ -9,39 +9,14 @@ export const FEATURED_PRIORITY_SLUGS = [
   'staj22001',
 ] as const;
 
-const README_MODULES = import.meta.glob('../data/readmes/*.md', {
+/** README'ler ana dosyaya girmez; yalnızca yedek gerekince, yalnızca o projeninki indirilir. */
+const README_LOADERS = import.meta.glob<string>('../data/readmes/*.md', {
   query: '?raw',
   import: 'default',
-  eager: true,
-}) as Record<string, string>;
+});
 
 function normalizeKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-function findStaticReadme(slug: string, repoName?: string): string | null {
-  const targets = [slug, repoName]
-    .filter(Boolean)
-    .map((v) => normalizeKey(String(v)));
-
-  for (const [path, content] of Object.entries(README_MODULES)) {
-    const base = path.split('/').pop()?.replace(/\.md$/i, '') ?? '';
-    const key = normalizeKey(base);
-    if (targets.includes(key)) {
-      return typeof content === 'string' ? content : null;
-    }
-  }
-
-  // Gevşek eşleşme: slug dosya adında geçiyorsa
-  for (const [path, content] of Object.entries(README_MODULES)) {
-    const base = path.split('/').pop()?.replace(/\.md$/i, '') ?? '';
-    const key = normalizeKey(base);
-    if (targets.some((t) => t.length > 2 && (key.includes(t) || t.includes(key)))) {
-      return typeof content === 'string' ? content : null;
-    }
-  }
-
-  return null;
 }
 
 type StaticRow = {
@@ -129,19 +104,24 @@ export function getStaticFeaturedProjects(limit = 3): Project[] {
   return selected.slice(0, limit);
 }
 
-export function getStaticProjectDetail(slug: string): ProjectDetail | null {
+export function findStaticProject(slug: string): Project | undefined {
   const needle = slug.toLowerCase();
-  const project = STATIC_PROJECTS.find(
-    (p) =>
-      p.slug.toLowerCase() === needle ||
-      p.name.toLowerCase() === needle ||
-      p.repo_name?.toLowerCase() === needle ||
-      normalizeKey(p.slug) === normalizeKey(needle) ||
-      normalizeKey(p.name) === normalizeKey(needle),
+  const key = normalizeKey(slug);
+  return (
+    STATIC_PROJECTS.find((p) => p.slug.toLowerCase() === needle || p.name.toLowerCase() === needle) ??
+    // Yalnızca noktalaması farklı adresler (new-quiz-app / new_quiz_app). Birebir eşleşme önce gelir:
+    // "quiz_app" ile "quiz-app" ayrı projelerdir.
+    STATIC_PROJECTS.find((p) => normalizeKey(p.slug) === key || normalizeKey(p.name) === key)
   );
+}
+
+export async function getStaticProjectDetail(slug: string): Promise<ProjectDetail | null> {
+  const project = findStaticProject(slug);
   if (!project) return null;
 
-  const readme = findStaticReadme(project.slug, project.repo_name || project.name);
+  // Dosya adı repo adıyla birebir aynıdır
+  const load = README_LOADERS[`../data/readmes/${project.name}.md`];
+  const readme = load ? await load().catch(() => null) : null;
   return {
     ...project,
     has_readme: Boolean(readme),

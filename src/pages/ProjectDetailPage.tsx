@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -13,10 +13,11 @@ import {
 } from 'lucide-react';
 import { GithubIcon } from '../components/ui/Icons';
 import { ReadmeView } from '../components/ui/ReadmeView';
-import { fetchPublicProjectDetail } from '../lib/apiClient';
+import { fetchProjectPage } from '../lib/apiClient';
+import { showWithFallback } from '../lib/showWithFallback';
 import { getStaticProjectDetail } from '../lib/staticProjects';
 import { useTranslation } from '../lib/i18n/LanguageContext';
-import { getLocalizedCategory } from '../lib/i18n/projectLocalizer';
+import { getLocalizedProject } from '../lib/i18n/projectLocalizer';
 import type { ProjectDetail } from '../types/project';
 
 interface HeadingItem {
@@ -37,76 +38,48 @@ export const ProjectDetailPage: React.FC = () => {
   // Sayfa başlığını ve meta açıklamasını dinamik güncelle
   useEffect(() => {
     if (project) {
-      const title = `${project.display_name || project.title_tr || project.name} | Ömer Abalı`;
-      document.title = title;
+      const { display_name, description } = getLocalizedProject(project, language);
+      document.title = `${display_name || project.name} | Ömer Abalı`;
       const metaDesc = document.querySelector('meta[name="description"]');
       if (metaDesc) {
-        metaDesc.setAttribute('content', project.description || project.description_tr || '');
+        metaDesc.setAttribute('content', description || '');
       }
     }
-  }, [project]);
+  }, [project, language]);
 
   useEffect(() => {
     if (!slug) return;
-    let active = true;
     setLoading(true);
     setError(null);
 
-    fetchPublicProjectDetail(slug)
-      .then((data) => {
-        if (!active) return;
-        if (data) {
-          setProject(data);
-          return;
-        }
-        const fallback = getStaticProjectDetail(slug);
-        if (fallback) {
-          setProject(fallback);
-        } else {
-          setError('Proje bulunamadı.');
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        console.warn('Proje detayı API hatası, statik README deneniyor:', err);
-        const fallback = getStaticProjectDetail(slug);
-        if (fallback) {
-          setProject(fallback);
-          setError(null);
-        } else {
-          setError('Proje detayları ve README yüklenemedi. Lütfen tekrar deneyin.');
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+    return showWithFallback(
+      fetchProjectPage(slug),
+      () => getStaticProjectDetail(slug),
+      (data) => {
+        setProject(data);
+        setLoading(false);
+      },
+      () => {
+        setError('Proje detayları ve README yüklenemedi. Lütfen tekrar deneyin.');
+        setLoading(false);
+      }
+    );
   }, [slug]);
 
-  // README içindeki başlıklardan (h1, h2, h3) otomatik İçindekiler Tablosu (TOC) çıkar
-  const tableOfContents = useMemo<HeadingItem[]>(() => {
-    if (!project?.readme_markdown) return [];
-    const lines = project.readme_markdown.split('\n');
-    const items: HeadingItem[] = [];
+  // İçindekiler (h1, h2, h3), çizilmiş README'den okunur: bağlantılar sayfadaki id'lerle birebir tutar,
+  // kod bloklarındaki "# yorum" satırları başlık sanılmaz.
+  const readmeRef = useRef<HTMLDivElement>(null);
+  const [tableOfContents, setTableOfContents] = useState<HeadingItem[]>([]);
 
-    for (const line of lines) {
-      const match = line.match(/^(#{1,3})\s+(.+)$/);
-      if (match) {
-        const level = match[1].length;
-        const rawText = match[2].trim().replace(/<[^>]+>/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-        // rehype-slug algoritmasıyla uyumlu id
-        const id = rawText
-          .toLowerCase()
-          .replace(/[^\w\s-]/g, '')
-          .replace(/\s+/g, '-');
-        items.push({ id, text: rawText, level });
-      }
-    }
-    return items;
-  }, [project?.readme_markdown]);
+  useEffect(() => {
+    const headings = readmeRef.current?.querySelectorAll('.readme-view :is(h1, h2, h3)[id]') ?? [];
+    const items = Array.from(headings, (el) => ({
+      id: el.id,
+      text: el.textContent?.trim() ?? '',
+      level: Number(el.tagName.slice(1)),
+    }));
+    setTableOfContents(items.filter((item) => item.text));
+  }, [project?.readme_markdown, loading]);
 
   const handleShare = async () => {
     try {
@@ -145,7 +118,8 @@ export const ProjectDetailPage: React.FC = () => {
     );
   }
 
-  const categoryName = getLocalizedCategory(project.category, language);
+  // Kartlardakiyle aynı başlık, açıklama ve etiketler
+  const localized = getLocalizedProject(project, language);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -174,13 +148,13 @@ export const ProjectDetailPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-2">
             <span className="inline-block rounded-md border border-rule bg-surface px-2.5 py-1 text-[11px] font-bold tracking-wider text-accent uppercase">
-              {categoryName}
+              {localized.category}
             </span>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
-              {project.display_name || project.title_tr || project.name}
+              {localized.display_name || project.name}
             </h1>
             <p className="max-w-3xl text-sm leading-relaxed text-ink-2">
-              {project.description || project.description_tr}
+              {localized.description}
             </p>
           </div>
 
@@ -214,7 +188,7 @@ export const ProjectDetailPage: React.FC = () => {
         {/* Teknoloji Rozetleri & Metrikler */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-rule/60 pt-4 text-xs text-ink-3">
           <div className="flex flex-wrap gap-1.5">
-            {(project.tech_stack || []).map((t) => (
+            {(localized.tech_stack || []).map((t) => (
               <span
                 key={t}
                 className="rounded-md border border-rule bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-2"
@@ -245,7 +219,7 @@ export const ProjectDetailPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
         {/* Sol Kolon: README Render Alanı */}
         <div className="lg:col-span-3">
-          <div className="neo-card p-6 sm:p-10">
+          <div ref={readmeRef} className="neo-card p-6 sm:p-10">
             {project.readme_markdown ? (
               <ReadmeView
                 repo={project.repo_name || project.slug}

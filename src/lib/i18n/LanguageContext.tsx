@@ -1,16 +1,32 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { Language, Translations } from './translations';
-import { translations } from './translations';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { fetchSiteContent } from '../apiClient';
+import { buildSite, type ContentDocs, type SiteModel } from '../content/content';
+import { FALLBACK_AFTER_MS } from '../showWithFallback';
+import type { Language } from './translations';
 
-interface LanguageContextType {
+interface LanguageContextType extends SiteModel {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: Translations;
+  /** Panel içeriği geldi ya da beklemekten vazgeçildi */
+  contentReady: boolean;
+  /** Panelde kaydedilen içeriği sayfaya hemen yansıtır */
+  setContent: (docs: ContentDocs) => void;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'omerabali_portfolio_lang';
+const CONTENT_KEY = 'omerabali_portfolio_content';
+
+/** Son görülen içerik: tekrar gelen ziyaretçi, sunucu uyurken de güncel metni görür. */
+function readSavedContent(): ContentDocs {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CONTENT_KEY) || '{}');
+    return saved && typeof saved === 'object' ? saved : {};
+  } catch {
+    return {};
+  }
+}
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<Language>(() => {
@@ -24,6 +40,31 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
     return 'tr';
   });
+
+  const [docs, setDocs] = useState<ContentDocs>(readSavedContent);
+  const [contentReady, setContentReady] = useState(false);
+
+  const setContent = (next: ContentDocs) => {
+    setDocs(next);
+    try {
+      localStorage.setItem(CONTENT_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore localStorage errors
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    const giveUp = setTimeout(() => setContentReady(true), FALLBACK_AFTER_MS);
+    fetchSiteContent()
+      .then((next) => active && setContent(next))
+      .catch((err) => console.warn('Panel içeriği alınamadı, son bilinen içerik gösteriliyor:', err))
+      .finally(() => active && setContentReady(true));
+    return () => {
+      active = false;
+      clearTimeout(giveUp);
+    };
+  }, []);
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
@@ -39,10 +80,14 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     document.documentElement.lang = language;
   }, [language]);
 
+  const model = useMemo(() => buildSite(docs, language), [docs, language]);
+
   const value: LanguageContextType = {
+    ...model,
+    contentReady,
+    setContent,
     language,
     setLanguage,
-    t: translations[language] || translations.tr,
   };
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

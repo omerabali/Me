@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ArrowDownToLine, Globe, Menu, Moon, Sun, X } from 'lucide-react';
-import { SITE } from '../../lib/constants/site';
 import { useTheme } from '../../lib/hooks/useTheme';
+import { fileUrl } from '../../lib/apiClient';
 import { useTranslation } from '../../lib/i18n/LanguageContext';
 import type { Language } from '../../lib/i18n/translations';
 import { cn } from '../../lib/utils/cn';
@@ -25,7 +25,7 @@ export const Navbar: React.FC = () => {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
   const { theme, toggleTheme } = useTheme();
-  const { language, setLanguage, t } = useTranslation();
+  const { site, language, setLanguage, t } = useTranslation();
 
   const navItems = [
     { label: t.nav.home, path: '/' },
@@ -130,14 +130,16 @@ export const Navbar: React.FC = () => {
               </NavLink>
             ))}
 
-            <a
-              href={encodeURI(SITE.cv)}
-              download={SITE.cvDownloadName}
-              className="flex items-center justify-between rounded-xl px-4 py-3.5 text-base font-semibold text-ink hover:bg-surface"
-            >
-              <span>{t.nav.cvDownload} (PDF)</span>
-              <ArrowDownToLine className="h-4 w-4 text-ink-3" />
-            </a>
+            {site.cv && (
+              <a
+                href={fileUrl(site.cv)}
+                download={site.cvDownloadName}
+                className="flex items-center justify-between rounded-xl px-4 py-3.5 text-base font-semibold text-ink hover:bg-surface"
+              >
+                <span>{t.nav.cvDownload} (PDF)</span>
+                <ArrowDownToLine className="h-4 w-4 text-ink-3" />
+              </a>
+            )}
           </nav>
 
           <div className="mt-auto border-t border-rule pt-5">
@@ -165,8 +167,8 @@ export const Navbar: React.FC = () => {
               ))}
             </div>
 
-            <p className="mt-5 font-mono text-xs text-ink-3">{SITE.email}</p>
-            <p className="mt-1 text-xs text-ink-3">© 2026 {SITE.name}</p>
+            <p className="mt-5 font-mono text-xs text-ink-3">{site.email}</p>
+            <p className="mt-1 text-xs text-ink-3">© 2026 {site.name}</p>
           </div>
         </div>
       </div>,
@@ -188,7 +190,7 @@ export const Navbar: React.FC = () => {
           <Link
             to="/"
             className="flex items-center"
-            aria-label={`${SITE.name} — ${t.nav.home}`}
+            aria-label={`${site.name} — ${t.nav.home}`}
             onClick={close}
           >
             <Logo size="md" />
@@ -274,14 +276,16 @@ export const Navbar: React.FC = () => {
               <span>{t.nav.contact}</span>
             </Link>
 
-            <a
-              href={encodeURI(SITE.cv)}
-              download={SITE.cvDownloadName}
-              className="hidden items-center gap-1.5 rounded-xl border border-rule-strong bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink shadow-2xs transition-all hover:border-ink hover:bg-surface-hover sm:flex"
-            >
-              <span>{t.nav.cvDownload}</span>
-              <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+            {site.cv && (
+              <a
+                href={fileUrl(site.cv)}
+                download={site.cvDownloadName}
+                className="hidden items-center gap-1.5 rounded-xl border border-rule-strong bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink shadow-2xs transition-all hover:border-ink hover:bg-surface-hover sm:flex"
+              >
+                <span>{t.nav.cvDownload}</span>
+                <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )}
 
             <button
               ref={triggerRef}

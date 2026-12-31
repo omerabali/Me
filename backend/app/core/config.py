@@ -47,24 +47,19 @@ class Settings(BaseSettings):
         default=None,
         description="Legacy fallback if ADMIN_JWT_SECRET unset (dev only; never use in production)",
     )
-    # Site GitHub'dan otomatik senkron ETMEZ (README/admin manuel)
-    GITHUB_AUTO_SYNC: bool = Field(
-        default=False,
-        description="Always false: new repos/commits never auto-publish to the site",
-    )
     GITHUB_OWNER: str = Field(default="omerabali", description="GitHub username or org for image resolution")
 
     # Cache Settings (in seconds)
     CACHE_TTL_SECONDS: int = 60
 
-    # CORS — Render Environment'ta da aynı listeyi tut (env override eder)
+    # CORS — API'yi başka bir adresten çağıran siteler. Render Environment'taki değer bu listenin yerine geçer.
+    # Vercel'deki siteyi ekleme: gerekmiyor (vercel.json). Kullanmadığın *.vercel.app adresini başkası alabilir.
     ALLOWED_ORIGINS: Union[List[str], str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "https://omerabali.github.io",
-        "https://me-coral-iota.vercel.app",
     ]
 
     # Explicit Showcase Repositories

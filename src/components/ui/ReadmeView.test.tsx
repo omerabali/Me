@@ -91,4 +91,18 @@ const x = 1;
     expect(html).toContain('typescript');
     expect(html).toContain('Kopyala');
   });
+
+  it('gives headings the ids that the table of contents links to', () => {
+    const md = '# Başlık\n\n## 🚀 Kurulum & Çalıştırma\n\n## Notlar\n\n## Notlar\n\n<h2 align="center">HTML başlık</h2>';
+    const html = renderToStaticMarkup(<ReadmeView repo="Me" md={md} />);
+    const ids = [...html.matchAll(/<h[1-3][^>]* id="([^"]+)"/g)].map((m) => m[1]);
+
+    expect(ids).toEqual(['başlık', '-kurulum--çalıştırma', 'notlar', 'notlar-1', 'html-başlık']);
+  });
+
+  it('does not leak react-markdown internals into the DOM', () => {
+    const html = renderToStaticMarkup(<ReadmeView repo="Me" md={TEST_README} />);
+
+    expect(html).not.toContain('[object Object]');
+  });
 });

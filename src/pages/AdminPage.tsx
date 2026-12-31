@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -14,19 +14,31 @@ import {
 } from 'lucide-react';
 import { GithubIcon } from '../components/ui/Icons';
 import { ReadmeView } from '../components/ui/ReadmeView';
+import { ContentEditor } from '../components/admin/ContentEditor';
+import { FileField } from '../components/admin/FileField';
+import { buttonClass, primaryClass } from '../components/admin/styles';
+import { Messages } from '../components/admin/Messages';
 import {
   checkAdminAuth,
   createAdminProject,
   deleteAdminProject,
+  fetchAdminContent,
   fetchAdminProjects,
+  fetchMessages,
   importGitHubMeta,
+  githubSync,
   loginAdmin,
   logoutAdmin,
   reorderAdminProjects,
+  saveGitHubSettings,
+  setReadmeSource,
   updateAdminProject,
 } from '../lib/apiClient';
+import { moveVisible } from '../lib/moveVisible';
 import { extractMetaFromReadme } from '../lib/readmeMeta';
 import type { AdminProject } from '../types/project';
+import { useTranslation } from '../lib/i18n/LanguageContext';
+import type { AdminContent, GitHubSettings, GitHubSyncResult } from '../lib/apiClient';
 
 const CATEGORIES = [
   { id: 'ai-ml', label: 'AI / Makine Öğrenmesi' },
@@ -55,10 +67,28 @@ function slugify(text: string): string {
     .map((c) => trMap[c] || c)
     .join('')
     .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
+    // Alt çizgi korunur: "quiz_app" gibi mevcut adresler kaydederken değişmesin
+    .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
   return cleaned || 'proje';
+}
+
+function describeSync(last: GitHubSyncResult): string {
+  const when = new Date(last.finished_at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+  if (!last.ok) return `${when} · Eşitlenemedi: ${last.error} Sitedeki projeler olduğu gibi duruyor, yarım saat sonra yeniden denenecek.`;
+  const parts = (
+    [
+      ['Yeni eklendi', last.added],
+      ['README güncellendi', last.updated],
+      ['Elle düzenlediğin için korundu', last.kept],
+      ['README alınamadı, yeniden denenecek', last.failed],
+      ['GitHub’da artık açık değil, taslağa alındı', last.hidden],
+    ] as const
+  )
+    .filter(([, names]) => names?.length)
+    .map(([label, names]) => `${label}: ${names!.join(', ')}`);
+  return `${when} · ${parts.length ? parts.join(' · ') : 'Değişiklik yoktu'}`;
 }
 
 export const AdminPage: React.FC = () => {
@@ -72,7 +102,7 @@ export const AdminPage: React.FC = () => {
       meta.content = 'noindex, nofollow';
       document.head.appendChild(meta);
     }
-    document.title = 'Admin | Proje Yönetimi';
+    document.title = 'Yönetim Paneli';
     return () => {
       const r = document.querySelector('meta[name="robots"]');
       if (r) r.setAttribute('content', 'index, follow');
@@ -85,9 +115,22 @@ export const AdminPage: React.FC = () => {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
+  // Üst sekmeler, site içeriği ve mesajlar
+  const { setContent } = useTranslation();
+  const [view, setView] = useState<'projects' | 'content' | 'messages'>('projects');
+  const [siteContent, setSiteContent] = useState<AdminContent | null>(null);
+  const [contentError, setContentError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(0);
+  const contentDirty = useRef(false);
+  const markDirty = useCallback((dirty: boolean) => {
+    contentDirty.current = dirty;
+  }, []);
+  const canLeave = () => !contentDirty.current || window.confirm('Kaydetmediğin değişiklikler silinecek. Devam edilsin mi?');
+
   // Projects state
   const [projects, setProjects] = useState<AdminProject[]>([]);
   const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<number | 'new' | null>(null);
 
@@ -117,18 +160,95 @@ export const AdminPage: React.FC = () => {
   const [isImportingGh, setIsImportingGh] = useState(false);
   const [autofillHint, setAutofillHint] = useState<string | null>(null);
 
+  // GitHub eşitlemesi
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+
   // Initial Auth Check
   useEffect(() => {
-    checkAdminAuth().then((res) => {
-      setAuthenticated(res.authenticated);
-      if (res.authenticated) {
-        loadProjectsList();
-      }
-    });
+    checkAdminAuth()
+      .then((res) => {
+        setAuthenticated(res.authenticated);
+        if (res.authenticated) {
+          loadProjectsList();
+        }
+      })
+      .catch(() => {
+        setAuthenticated(false);
+        setAuthError('Sunucuya ulaşılamadı. Uykudan uyanıyor olabilir; bir dakika sonra tekrar deneyin.');
+      });
   }, []);
+
+  useEffect(() => {
+    if (!authenticated) return;
+    githubSync()
+      .then((last) => setSyncMsg(last ? describeSync(last) : 'Henüz eşitleme yapılmadı.'))
+      .catch(() => setSyncMsg('Son eşitleme bilgisi alınamadı.'));
+    loadContent();
+    fetchMessages()
+      .then((messages) => setUnread(messages.filter((m) => !m.is_read).length))
+      .catch(() => {});
+  }, [authenticated]);
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => contentDirty.current && e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
+  const loadContent = async () => {
+    setContentError(null);
+    try {
+      setSiteContent(await fetchAdminContent());
+    } catch (err: any) {
+      setContentError(err.message);
+    }
+  };
+
+  const changeGitHubSettings = async (github: GitHubSettings) => {
+    try {
+      await saveGitHubSettings(github);
+      setSiteContent((c) => c && { ...c, github });
+    } catch (err: any) {
+      setSyncMsg(err.message);
+    }
+  };
+
+  const isManualReadme = typeof selectedId === 'number' && !!siteContent?.manual_readmes.includes(selectedId);
+  const changeReadmeSource = async (manual: boolean) => {
+    if (typeof selectedId !== 'number') return;
+    if (!manual && formReadmeMarkdown.trim() && !window.confirm('Buradaki README silinip GitHub’daki hali gelecek. Devam edilsin mi?')) return;
+    setIsSaving(true);
+    setSaveSuccessMsg(null);
+    setSaveErrorMsg(null);
+    try {
+      const result = await setReadmeSource(selectedId, manual);
+      if (!manual) setFormReadmeMarkdown(result.readme_markdown || '');
+      await Promise.all([loadContent(), loadProjectsList()]);
+      setSaveSuccessMsg(manual ? '✓ Bu README artık sende, eşitleme dokunmaz.' : '✓ README GitHub’dan alındı, her gün güncellenecek.');
+    } catch (err: any) {
+      setSaveErrorMsg(err.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSync = async () => {
+    setIsSyncing(true);
+    try {
+      const last = await githubSync(true);
+      if (last) setSyncMsg(describeSync(last));
+      await Promise.all([loadProjectsList(), loadContent()]);
+    } catch (err: any) {
+      setSyncMsg(err.message);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const loadProjectsList = async () => {
     setLoading(true);
+    setListError(null);
     try {
       const data = await fetchAdminProjects();
       setProjects(data);
@@ -137,6 +257,7 @@ export const AdminPage: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Admin projeleri getirilemedi:', err);
+      setListError(err.message || 'Projeler yüklenemedi.');
     } finally {
       setLoading(false);
     }
@@ -158,9 +279,13 @@ export const AdminPage: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    await logoutAdmin();
-    setAuthenticated(false);
-    setPassword('');
+    try {
+      await logoutAdmin();
+      setAuthenticated(false);
+      setPassword('');
+    } catch (err: any) {
+      alert(`Hata: ${err.message}`);
+    }
   };
 
   const loadProjectIntoForm = (p: AdminProject) => {
@@ -238,7 +363,8 @@ export const AdminPage: React.FC = () => {
         if (force || !formTitleEn.trim()) {
           setFormTitleEn(meta.title);
         }
-        if (force || !formSlug.trim() || selectedId === 'new') {
+        // Mevcut projenin adresi README başlığına göre değişmesin
+        if (!formSlug.trim() || selectedId === 'new') {
           setFormSlug(slugify(meta.title));
         }
       }
@@ -345,6 +471,10 @@ export const AdminPage: React.FC = () => {
       ? formReadmeMarkdown.replace(/^\ufeff/, '').replace(/\r\n/g, '\n')
       : null;
 
+    // README değişmediyse gönderilmez: form açıkken eşitleme güncellediyse eski metin geri yazılmasın
+    const original = projects.find((p) => p.id === selectedId);
+    const readmeChanged = !original || (normalizedMarkdown || '') !== (original.readme_markdown || '');
+
     const payload = {
       slug: finalSlug,
       repo_name: formRepoName.trim(),
@@ -362,9 +492,10 @@ export const AdminPage: React.FC = () => {
       cover_image_url: formCoverImageUrl.trim() || null,
       stars: Number(formStars) || 0,
       forks: Number(formForks) || 0,
-      sort_order: Number(formSortOrder) || 0,
+      // Mevcut projenin sırası oklarla değişir; formdaki eski değer o sırayı geri almasın
+      sort_order: selectedId === 'new' ? Number(formSortOrder) || 0 : undefined,
       is_published: isPub,
-      readme_markdown: normalizedMarkdown,
+      readme_markdown: readmeChanged ? normalizedMarkdown : undefined,
     };
 
     setIsSaving(true);
@@ -382,8 +513,8 @@ export const AdminPage: React.FC = () => {
 
       // DOĞRULAMA (Kabul Kriteri 3):
       // Sunucudan dönen README uzunluğunu karşılaştır, kesilme olmadığını doğrula
-      const sentLength = normalizedMarkdown ? normalizedMarkdown.length : 0;
       const returnedLength = savedProject.readme_markdown ? savedProject.readme_markdown.length : 0;
+      const sentLength = readmeChanged ? normalizedMarkdown?.length ?? 0 : returnedLength;
 
       setFormIsPublished(savedProject.is_published);
       const pubLabel = savedProject.is_published
@@ -400,8 +531,8 @@ export const AdminPage: React.FC = () => {
         );
       }
 
-      // Proje listesini güncelle
-      await loadProjectsList();
+      // Proje listesini ve README kaynaklarını güncelle
+      await Promise.all([loadProjectsList(), loadContent()]);
       setSelectedId(savedProject.id);
     } catch (err: any) {
       setSaveErrorMsg(err.message || 'Kayıt sırasında hata oluştu.');
@@ -427,19 +558,9 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  const handleMoveOrder = async (index: number, direction: 'up' | 'down') => {
-    if (
-      (direction === 'up' && index === 0) ||
-      (direction === 'down' && index === projects.length - 1)
-    ) {
-      return;
-    }
-
-    const newProjects = [...projects];
-    const targetIndex = direction === 'up' ? index - 1 : index + 1;
-    const temp = newProjects[index];
-    newProjects[index] = newProjects[targetIndex];
-    newProjects[targetIndex] = temp;
+  const handleMoveOrder = async (id: number, direction: 'up' | 'down') => {
+    const newProjects = moveVisible(projects, filteredProjects, id, direction);
+    if (newProjects === projects) return;
 
     // sort_order değerlerini yeniden ata
     const reorderPayload = newProjects.map((p, idx) => ({
@@ -536,24 +657,37 @@ export const AdminPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
       {/* Üst Bar */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
         <div>
-          <h1 className="font-display text-xl font-bold text-ink">Proje & README Yönetim Paneli</h1>
-          <p className="text-xs text-ink-2">
-            Toplam {projects.length} proje · Neon PostgreSQL · GitHub otomatik senkron kapalı
-          </p>
+          <h1 className="font-display text-xl font-bold text-ink">Yönetim Paneli</h1>
+          <nav aria-label="Panel" className="mt-3 flex flex-wrap gap-1">
+            {(
+              [
+                ['projects', 'Projeler ve README'],
+                ['content', 'Site içeriği'],
+                ['messages', unread ? `Mesajlar (${unread} yeni)` : 'Mesajlar'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={view === id ? 'page' : undefined}
+                onClick={() => view !== id && canLeave() && setView(id)}
+                className={`rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
+                  view === id ? 'bg-accent/10 text-accent' : 'text-ink-2 hover:bg-paper-sunk hover:text-ink'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleNewProject}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:opacity-90 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Yeni Proje Ekle</span>
-          </button>
-
+        <div className="flex flex-wrap items-center gap-3">
+          <a href={import.meta.env.BASE_URL} target="_blank" rel="noopener noreferrer" className={buttonClass}>
+            <Eye className="h-3.5 w-3.5" />
+            <span>Siteyi aç</span>
+          </a>
           <button
             type="button"
             onClick={handleLogout}
@@ -561,6 +695,75 @@ export const AdminPage: React.FC = () => {
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Çıkış</span>
+          </button>
+        </div>
+      </div>
+
+      {view === 'content' &&
+        (siteContent ? (
+          <ContentEditor
+            docs={siteContent.content}
+            projects={projects}
+            onSaved={(content) => {
+              setSiteContent({ ...siteContent, content });
+              setContent(content);
+            }}
+            onDirty={markDirty}
+            canLeave={canLeave}
+          />
+        ) : (
+          <div className="flex items-center gap-3 text-xs text-ink-2">
+            <span role="status">{contentError ? `İçerik yüklenemedi: ${contentError}` : 'İçerik yükleniyor...'}</span>
+            {contentError && (
+              <button type="button" onClick={loadContent} className={buttonClass}>Tekrar dene</button>
+            )}
+          </div>
+        ))}
+
+      {view === 'messages' && <Messages onUnread={setUnread} />}
+
+      {view === 'projects' && (
+        <>
+      {/* GitHub eşitlemesi */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 space-y-2">
+          {siteContent && (
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-ink">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={siteContent.github.auto}
+                  onChange={(e) => changeGitHubSettings({ ...siteContent.github, auto: e.target.checked })}
+                  className="h-4 w-4 accent-accent"
+                />
+                Her gün GitHub’dan kendiliğinden güncelle
+              </label>
+              <label className="flex items-center gap-2">
+                Yeni repolar
+                <select
+                  value={siteContent.github.new_repos}
+                  onChange={(e) => changeGitHubSettings({ ...siteContent.github, new_repos: e.target.value as GitHubSettings['new_repos'] })}
+                  className="rounded-lg border border-rule bg-surface px-2 py-1 text-xs text-ink"
+                >
+                  <option value="publish">hemen yayınlansın</option>
+                  <option value="draft">taslak olarak beklesin</option>
+                </select>
+              </label>
+            </div>
+          )}
+          <p role="status" className="max-w-3xl text-xs text-ink-2">
+            {projects.length} proje
+            {isSyncing ? ' · GitHub’dan çekiliyor, bir dakika sürebilir...' : syncMsg && ` · Son eşitleme: ${syncMsg}`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={handleSync} disabled={isSyncing} className={buttonClass}>
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>Şimdi eşitle</span>
+          </button>
+          <button type="button" onClick={handleNewProject} className={primaryClass}>
+            <Plus className="h-4 w-4" />
+            <span>Yeni proje ekle</span>
           </button>
         </div>
       </div>
@@ -587,6 +790,8 @@ export const AdminPage: React.FC = () => {
           <div className="flex-1 overflow-y-auto divide-y divide-rule/60 p-2 space-y-1">
             {loading ? (
               <div className="p-8 text-center text-xs text-ink-3">Projeler yükleniyor...</div>
+            ) : listError ? (
+              <div className="p-8 text-center text-xs text-rose-500">{listError}</div>
             ) : filteredProjects.length === 0 ? (
               <div className="p-8 text-center text-xs text-ink-3">Proje bulunamadı.</div>
             ) : (
@@ -637,7 +842,7 @@ export const AdminPage: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleMoveOrder(index, 'up');
+                          handleMoveOrder(p.id, 'up');
                         }}
                         disabled={index === 0}
                         className="rounded p-1 hover:bg-paper disabled:opacity-20 cursor-pointer"
@@ -649,9 +854,9 @@ export const AdminPage: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleMoveOrder(index, 'down');
+                          handleMoveOrder(p.id, 'down');
                         }}
-                        disabled={index === projects.length - 1}
+                        disabled={index === filteredProjects.length - 1}
                         className="rounded p-1 hover:bg-paper disabled:opacity-20 cursor-pointer"
                         title="Aşağı taşı"
                       >
@@ -896,12 +1101,36 @@ export const AdminPage: React.FC = () => {
                 </div>
               </div>
 
+              <FileField
+                kind="image"
+                label="Kapak görseli"
+                hint="Proje ana sayfada öne çıkarıldığında görünür"
+                value={formCoverImageUrl}
+                onChange={setFormCoverImageUrl}
+              />
+
               {/* README ALANI (BÖLÜM 6 KRİTİK ALAN) */}
               <div className="border-t border-rule pt-4 space-y-3">
-                <div className="rounded-xl border border-ink/15 bg-paper-sunk p-3 text-[11px] text-ink-2 leading-relaxed">
-                  <strong className="text-ink font-semibold">GitHub senkronu kapalı:</strong> Yeni
-                  repo veya commit atınca site <strong>otomatik güncellenmez</strong>. README’yi
-                  buraya yapıştırıp <strong>Kaydet &amp; Yayınla</strong> demen gerekir.
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/15 bg-paper-sunk p-3 text-xs text-ink-2">
+                  <p className="min-w-0 flex-1 basis-60">
+                    {selectedId === 'new'
+                      ? 'README’yi elle yazabilir ya da boş bırakabilirsin; boşsa ilk eşitlemede GitHub’dan gelir.'
+                      : isManualReadme
+                        ? 'Bu README’yi sen yönetiyorsun, günlük eşitleme dokunmaz.'
+                        : 'Bu README her gün GitHub’dan geliyor. Burada değiştirip kaydedersen senin yönetimine geçer.'}
+                  </p>
+                  {selectedId !== 'new' && (
+                    <div className="flex flex-wrap gap-2">
+                      {!isManualReadme && (
+                        <button type="button" disabled={isSaving} onClick={() => changeReadmeSource(true)} className={buttonClass}>
+                          Eşitleme dokunmasın
+                        </button>
+                      )}
+                      <button type="button" disabled={isSaving} onClick={() => changeReadmeSource(false)} className={buttonClass}>
+                        README’yi GitHub’dan al
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* README İpucu Kutusu */}
@@ -1021,6 +1250,8 @@ export const AdminPage: React.FC = () => {
           )}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

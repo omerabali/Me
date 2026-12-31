@@ -4,7 +4,7 @@ Admin kimlik doğrulama — maksimum güvenlik:
 - Tek kullanıcı, yalnızca şifre (kullanıcı adı yok)
 - Şifre: salt + SHA-256 (env'de hash saklanır; düz metin asla)
 - Oturum: JWT (HS256), httpOnly + Secure + SameSite cookie
-- CSRF double-submit, login rate limit (5/dk)
+- CSRF double-submit, login rate limit (adres başına 5/dk, toplam 20/15 dk)
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import hashlib
 import hmac
 import secrets
 import time
-from typing import Dict, Optional
+from typing import List, Optional, Tuple
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
@@ -52,9 +52,14 @@ _INSECURE_SALTS = frozenset(
     }
 )
 
-LOGIN_ATTEMPTS: Dict[str, list] = {}
+# Son 15 dakikadaki hatalı girişler: (zaman, adres)
+FAILED_LOGINS: List[Tuple[float, str]] = []
 RATE_LIMIT_WINDOW = 60
 MAX_ATTEMPTS = 5
+# İstemci, adresini X-Forwarded-For ile uydurabilir. Bu sınır adrese bakmaz, o yüzden atlatılamaz.
+# Bedeli: biri sürekli yanlış şifre denerken giriş ekranı herkese kapanır (açık oturumlar etkilenmez).
+TOTAL_WINDOW = 15 * 60
+TOTAL_MAX_ATTEMPTS = 20
 
 
 def _is_production() -> bool:
@@ -131,21 +136,27 @@ def hash_password_sha256(plain_password: str, salt: Optional[str] = None) -> str
 
 def check_rate_limit(ip: str) -> None:
     now = time.time()
-    attempts = [t for t in LOGIN_ATTEMPTS.get(ip, []) if now - t < RATE_LIMIT_WINDOW]
-    LOGIN_ATTEMPTS[ip] = attempts
-    if len(attempts) >= MAX_ATTEMPTS:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Çok fazla başarısız giriş denemesi. Lütfen 1 dakika sonra tekrar deneyin.",
-        )
+    FAILED_LOGINS[:] = [a for a in FAILED_LOGINS if now - a[0] < TOTAL_WINDOW]
+    from_ip = sum(1 for t, addr in FAILED_LOGINS if addr == ip and now - t < RATE_LIMIT_WINDOW)
+
+    if len(FAILED_LOGINS) >= TOTAL_MAX_ATTEMPTS:
+        wait = "15 dakika"
+    elif from_ip >= MAX_ATTEMPTS:
+        wait = "1 dakika"
+    else:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=f"Çok fazla başarısız giriş denemesi. Lütfen {wait} sonra tekrar deneyin.",
+    )
 
 
 def record_failed_attempt(ip: str) -> None:
-    LOGIN_ATTEMPTS.setdefault(ip, []).append(time.time())
+    FAILED_LOGINS.append((time.time(), ip))
 
 
 def clear_attempts(ip: str) -> None:
-    LOGIN_ATTEMPTS.pop(ip, None)
+    FAILED_LOGINS[:] = [a for a in FAILED_LOGINS if a[1] != ip]
 
 
 def verify_password(plain_password: str) -> bool:

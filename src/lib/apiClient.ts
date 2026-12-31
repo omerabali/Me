@@ -1,3 +1,4 @@
+import { findStaticProject } from './staticProjects';
 import type { AdminProject, Project, ProjectDetail } from '../types/project';
 
 /** Markdown/yanlış yapıştırma temizliği: sadece https://host kökü kalsın. */
@@ -16,21 +17,31 @@ function normalizeApiBase(raw: string): string {
   return s;
 }
 
-/** Canlıda Render API kökü (örn. https://me-vkjy.onrender.com). Dev'de boş → Vite proxy. */
+/**
+ * API'nin kök adresi. Vercel'de ve dev'de boştur: istekler sitenin kendi `/api` adresine gider,
+ * oradan API'ye iletilir (vercel.json / Vite proxy). Böylece admin çerezleri sitenin kendi çerezi olur.
+ * Yalnızca GitHub Pages build'inde doludur (örn. https://me-vkjy.onrender.com).
+ */
 export const API_BASE = normalizeApiBase(import.meta.env.VITE_API_BASE_URL || '');
 
-function getCsrfTokenFromCookie(): string {
-  if (typeof document === 'undefined') return '';
-  const match = document.cookie.match(/(?:^|;\s*)admin_csrf=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : '';
+/**
+ * Site ile API farklı adresteyken (GitHub Pages) `admin_csrf` çerezi okunamaz;
+ * o durumda giriş yanıtındaki değer kullanılır. Sayfa yenilenince silinir.
+ */
+let csrfFromLogin = '';
+
+function getCsrfToken(): string {
+  const cookies = typeof document === 'undefined' ? '' : document.cookie;
+  const match = cookies.match(/(?:^|;\s*)admin_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : csrfFromLogin;
 }
 
-function adminJsonHeaders(): HeadersInit {
+export function adminJsonHeaders(): HeadersInit {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   };
-  const csrf = getCsrfTokenFromCookie();
+  const csrf = getCsrfToken();
   if (csrf) {
     headers['X-CSRF-Token'] = csrf;
   }
@@ -51,6 +62,9 @@ export async function fetchPublicProjects(): Promise<Project[]> {
   }
 
   const rawList = await res.json();
+  if (!Array.isArray(rawList) || rawList.length === 0) {
+    throw new Error('API proje döndürmedi');
+  }
   return rawList.map((p: any) => ({
     id: p.id,
     slug: p.slug,
@@ -132,21 +146,53 @@ export async function fetchPublicProjectDetail(slug: string): Promise<ProjectDet
   };
 }
 
+/**
+ * Public: Bir proje sayfasının içeriğini getirir. Projenin adresi değişmişse eski adresten de bulur.
+ * Yayında değilse null döner.
+ */
+export async function fetchProjectPage(slug: string): Promise<ProjectDetail | null> {
+  const detail = await fetchPublicProjectDetail(slug);
+  const repo = findStaticProject(slug)?.name;
+  if (detail || !repo) return detail;
+
+  const current = (await fetchPublicProjects()).find((p) => p.name === repo);
+  return current ? fetchPublicProjectDetail(current.slug) : null;
+}
+
+/** Panelden yüklenen dosyalar API'dedir; API başka adresteyse (GitHub Pages) yol ona göre tamamlanır. */
+export function fileUrl(path: string): string {
+  const encoded = /%[0-9a-f]{2}/i.test(path) ? path : encodeURI(path);
+  return path.startsWith('/api/files/') ? API_BASE + encoded : encoded;
+}
+
+/**
+ * Public: Panelden değiştirilmiş bölümler
+ */
+export async function fetchSiteContent(): Promise<Record<string, unknown>> {
+  const res = await fetch(`${API_BASE}/api/content`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`İçerik alınamadı: ${res.status}`);
+  return res.json();
+}
+
 // ---------------- Admin API ----------------
 
 /**
- * Admin: Oturum durumunu sorgular
+ * Admin: Oturum durumunu sorgular. Sunucudan yanıt alınamazsa hata fırlatır.
  */
 export async function checkAdminAuth(): Promise<{ authenticated: boolean; username: string }> {
   const res = await fetch(`${API_BASE}/api/admin/auth/me`, {
     credentials: 'include',
     headers: { Accept: 'application/json' },
   });
-  if (res.ok) {
-    const data = await res.json();
-    return { authenticated: data.authenticated, username: data.username };
+  if (res.status === 401) {
+    return { authenticated: false, username: '' };
   }
-  return { authenticated: false, username: '' };
+  if (!res.ok) {
+    throw new Error(`Oturum sorgulanamadı: ${res.status}`);
+  }
+  const data = await res.json();
+  // CSRF değeri yoksa hiçbir kayıt yapılamaz; oturumu yok sayıp yeniden giriş iste
+  return { authenticated: data.authenticated && getCsrfToken() !== '', username: data.username };
 }
 
 /**
@@ -163,6 +209,8 @@ export async function loginAdmin(password: string): Promise<boolean> {
     const err = await res.json().catch(() => ({ detail: 'Giriş başarısız' }));
     throw new Error(err.detail || 'Giriş başarısız.');
   }
+  const data = await res.json();
+  csrfFromLogin = data.csrf_token || '';
   return true;
 }
 
@@ -170,11 +218,16 @@ export async function loginAdmin(password: string): Promise<boolean> {
  * Admin: Çıkış yap
  */
 export async function logoutAdmin(): Promise<void> {
-  await fetch(`${API_BASE}/api/admin/auth/logout`, {
+  const res = await fetch(`${API_BASE}/api/admin/auth/logout`, {
     method: 'POST',
     credentials: 'include',
     headers: adminJsonHeaders(),
   });
+  // 401: oturum zaten kapanmış
+  if (!res.ok && res.status !== 401) {
+    throw new Error('Çıkış yapılamadı, oturum hâlâ açık. Lütfen tekrar deneyin.');
+  }
+  csrfFromLogin = '';
 }
 
 /**
@@ -255,6 +308,36 @@ export async function reorderAdminProjects(items: { id: number; sort_order: numb
   }
 }
 
+export interface GitHubSyncResult {
+  finished_at: string;
+  ok: boolean;
+  error?: string;
+  total?: number;
+  added?: string[];
+  updated?: string[];
+  /** Panelden elle değiştirildiği için korunan README'ler */
+  kept?: string[];
+  failed?: string[];
+  /** GitHub'da artık açık olmadığı için taslağa alınanlar */
+  hidden?: string[];
+}
+
+/**
+ * Admin: Günlük GitHub eşitlemesinin son sonucu. `run` verilirse beklemeden şimdi eşitler.
+ */
+export async function githubSync(run = false): Promise<GitHubSyncResult | null> {
+  const res = await fetch(`${API_BASE}/api/admin/projects/github-sync`, {
+    method: run ? 'POST' : 'GET',
+    credentials: 'include',
+    headers: adminJsonHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Eşitleme yanıt vermedi. Birazdan tekrar deneyin.');
+  }
+  return (await res.json()).last;
+}
+
 /**
  * Admin: GitHub'dan form alanlarını tek seferlik otomatik doldur (README çekmez)
  */
@@ -269,4 +352,65 @@ export async function importGitHubMeta(repoName: string): Promise<any> {
     throw new Error(err.detail || 'GitHub bilgileri alınamadı.');
   }
   return res.json();
+}
+
+async function adminRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}/api/admin/${path}`, {
+    method,
+    credentials: 'include',
+    headers: adminJsonHeaders(),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(typeof err.detail === 'string' ? err.detail : 'Sunucu yanıt vermedi. Birazdan tekrar deneyin.');
+  }
+  return res.json();
+}
+
+export interface GitHubSettings {
+  auto: boolean;
+  new_repos: 'publish' | 'draft';
+}
+
+export interface AdminContent {
+  content: Record<string, unknown>;
+  github: GitHubSettings;
+  /** README'si elle yönetilen projelerin id'leri */
+  manual_readmes: number[];
+}
+
+export interface AdminMessage {
+  id: number;
+  name: string;
+  email: string;
+  subject: string | null;
+  message: string;
+  created_at: string;
+  is_read: boolean;
+}
+
+export const fetchAdminContent = () => adminRequest<AdminContent>('content');
+export const saveContentSection = (key: string, value: unknown) => adminRequest<unknown>(`content/${key}`, 'PUT', value);
+export const resetContentSection = (key: string) => adminRequest<unknown>(`content/${key}`, 'DELETE');
+export const saveGitHubSettings = (value: GitHubSettings) => adminRequest<GitHubSettings>('github-settings', 'PUT', value);
+export const setReadmeSource = (projectId: number, manual: boolean) =>
+  adminRequest<{ manual: boolean; readme_markdown: string | null }>(`projects/${projectId}/readme-source`, 'PUT', { manual });
+export const fetchMessages = () => adminRequest<AdminMessage[]>('messages');
+export const markMessage = (id: number, isRead: boolean) => adminRequest<unknown>(`messages/${id}`, 'PUT', { is_read: isRead });
+export const deleteMessage = (id: number) => adminRequest<unknown>(`messages/${id}`, 'DELETE');
+
+/** Dosyayı yükler, sitede kullanılacak adresini döndürür. */
+export async function uploadFile(file: Blob, name: string): Promise<string> {
+  const res = await fetch(`${API_BASE}/api/admin/files?name=${encodeURIComponent(name)}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { ...(adminJsonHeaders() as Record<string, string>), 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Dosya yüklenemedi. Birazdan tekrar deneyin.');
+  }
+  return (await res.json()).url;
 }

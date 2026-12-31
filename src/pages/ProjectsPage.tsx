@@ -21,7 +21,7 @@ import {
 const ALL = 'all';
 
 export const ProjectsPage: React.FC = () => {
-  const { projects, loading, error, reload } = useProjects();
+  const { projects, loading } = useProjects();
   const { t, language } = useTranslation();
   const [category, setCategory] = useState<string>(ALL);
   const [query, setQuery] = useState('');
@@ -170,16 +170,6 @@ export const ProjectsPage: React.FC = () => {
                 <Skeleton className="mt-2 h-14 w-full" />
               </div>
             ))}
-          </div>
-        ) : error ? (
-          <div className="neo-card p-12 text-center">
-            <p className="text-base font-bold text-ink">{error}</p>
-            <button
-              onClick={reload}
-              className="mt-4 rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-paper"
-            >
-              Yeniden Dene
-            </button>
           </div>
         ) : filtered.length === 0 ? (
           <div className="neo-card p-12 text-center">
