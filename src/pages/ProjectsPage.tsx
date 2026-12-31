@@ -1,16 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  BookOpen,
-  Code2,
-  ExternalLink,
-  Search,
-  Star,
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useProjects } from '../lib/hooks/useProjects';
 import { Reveal } from '../components/ui/Reveal';
 import { Skeleton } from '../components/ui/Skeleton';
-import { GithubIcon } from '../components/ui/Icons';
+import { ProjectCard } from '../components/ui/ProjectCards';
 import { useTranslation } from '../lib/i18n/LanguageContext';
 import { findCategory, getLocalizedProject } from '../lib/i18n/projectLocalizer';
 const ALL = 'all';
@@ -104,7 +97,7 @@ export const ProjectsPage: React.FC = () => {
       {/* -------------------------------------------------------------------
           FİLTRE & ARAMA ÇUBUĞU
       ------------------------------------------------------------------- */}
-      <div className="mt-12 flex flex-col items-center justify-between gap-4 border-b border-rule pb-6 sm:flex-row">
+      <div className="mt-12 flex flex-col items-center justify-between gap-4 border-b border-rule pb-6 sm:flex-row sm:flex-wrap lg:flex-nowrap">
         {/* Kategori Butonları */}
         <div
           role="group"
@@ -121,7 +114,7 @@ export const ProjectsPage: React.FC = () => {
                 onClick={() => setCategory(cat)}
                 className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
                   active
-                    ? 'bg-accent text-white shadow-xs'
+                    ? 'bg-accent-solid text-white shadow-xs'
                     : 'border border-rule bg-surface text-ink-2 hover:border-ink hover:text-ink'
                 }`}
               >
@@ -146,16 +139,16 @@ export const ProjectsPage: React.FC = () => {
       </div>
 
       {/* -------------------------------------------------------------------
-          PROJE KARTLARI IZGARASI (Screenshot 3 Referansı)
+          PROJE KARTLARI IZGARASI
       ------------------------------------------------------------------- */}
       <div className="mt-10">
         {loading ? (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="neo-card p-6">
-                <Skeleton className="h-40 w-full rounded-xl" />
-                <Skeleton className="mt-4 h-6 w-3/4" />
-                <Skeleton className="mt-2 h-14 w-full" />
+                <Skeleton className="h-6 w-3/4" />
+                <Skeleton className="mt-3 h-16 w-full" />
+                <Skeleton className="mt-8 h-5 w-1/2" />
               </div>
             ))}
           </div>
@@ -175,110 +168,8 @@ export const ProjectsPage: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((project, i) => (
-              <Reveal key={project.slug || project.name} delay={(i % 6) * 50}>
-                <article className="neo-card group flex h-full flex-col justify-between overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/60">
-                  {/* Üst Kart Önizleme / Görsel Alanı */}
-                  <Link
-                    to={`/projects/${project.slug || project.name}`}
-                    className="relative flex h-44 w-full cursor-pointer items-center justify-center overflow-hidden border-b border-rule bg-linear-to-br from-surface to-paper-sunk p-6"
-                  >
-                    <div className="flex flex-col items-center justify-center text-center">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 text-accent transition-transform group-hover:scale-110">
-                        <Code2 className="h-6 w-6" />
-                      </div>
-                      <span className="mt-2 font-display text-sm font-bold text-ink">
-                        {project.display_name || project.name}
-                      </span>
-                    </div>
-
-                    {/* Kategori Rozeti */}
-                    <div className="absolute top-3 left-3" hidden={!findCategory(project.category, t.categories)}>
-                      <span className="rounded-md border border-rule bg-surface/90 px-2.5 py-1 text-[10px] font-bold tracking-wider text-accent uppercase backdrop-blur-xs">
-                        {findCategory(project.category, t.categories)?.title}
-                      </span>
-                    </div>
-
-                    {/* Yıldız Rozeti */}
-                    {project.stars > 0 && (
-                      <div className="absolute top-3 right-3 flex items-center gap-1 rounded-md border border-rule bg-surface/90 px-2 py-0.5 text-[11px] font-semibold text-ink-2 backdrop-blur-xs">
-                        <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
-                        <span>{project.stars}</span>
-                      </div>
-                    )}
-                  </Link>
-
-                  {/* Kart İçeriği & Açıklaması */}
-                  <div className="flex flex-1 flex-col justify-between p-6">
-                    <div>
-                      <h2 className="font-display text-base font-bold text-ink transition-colors group-hover:text-accent">
-                        <Link to={`/projects/${project.slug || project.name}`}>
-                          {project.display_name || project.name}
-                        </Link>
-                      </h2>
-
-                      <p className="mt-2 text-xs leading-relaxed text-ink-2 line-clamp-3">
-                        {project.description || project.readme_summary}
-                      </p>
-                    </div>
-
-                    {/* Alt Bölüm: Teknolojiler ve Aksiyonlar */}
-                    <div className="mt-6 border-t border-rule/60 pt-4">
-                      {/* Teknoloji Etiketleri */}
-                      <div className="mb-4 flex flex-wrap gap-1.5">
-                        {(project.tech_stack || []).slice(0, 3).map((tech) => (
-                          <span
-                            key={tech}
-                            className="rounded-md border border-rule bg-surface px-2 py-0.5 text-[10px] font-medium text-ink-3"
-                          >
-                            {tech}
-                          </span>
-                        ))}
-                      </div>
-
-                      {/* Aksiyon Butonları & Linkleri */}
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          {project.github_url && (
-                            <a
-                              href={project.github_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label="GitHub Code"
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink transition-colors"
-                            >
-                              <GithubIcon className="h-3.5 w-3.5" />
-                              <span>{t.projects.code}</span>
-                            </a>
-                          )}
-
-                          {project.has_readme === true && (
-                            <Link
-                              to={`/projects/${project.slug || project.name}`}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:text-accent-deep transition-colors"
-                            >
-                              <BookOpen className="h-3.5 w-3.5" />
-                              <span>{t.projects.readme}</span>
-                            </Link>
-                          )}
-                        </div>
-
-                        {(project.demo_url || project.homepage) && (
-                          <a
-                            href={project.demo_url || project.homepage || '#'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink"
-                          >
-                            <span>{t.projects.demo}</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              </Reveal>
+            {filtered.map((project) => (
+              <ProjectCard key={project.slug || project.name} project={project} />
             ))}
           </div>
         )}

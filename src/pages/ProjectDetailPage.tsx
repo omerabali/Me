@@ -103,7 +103,7 @@ export const ProjectDetailPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
         <div className="neo-card p-10">
-          <h1 className="font-display text-xl font-bold text-ink">{text.notFoundTitle}</h1>
+          <h1 className="font-display text-xl font-semibold text-ink">{text.notFoundTitle}</h1>
           <p className="mt-2 text-sm text-ink-2">{error ? text.loadError : text.notFoundDesc}</p>
           <Link
             to="/projects"
@@ -165,7 +165,7 @@ export const ProjectDetailPage: React.FC = () => {
                 href={project.github_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-paper transition-transform hover:-translate-y-0.5"
+                className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-paper transition-opacity hover:opacity-90"
               >
                 <GithubIcon className="h-4 w-4" />
                 <span>{text.code}</span>

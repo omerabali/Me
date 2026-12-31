@@ -114,13 +114,13 @@ export const ContactPage: React.FC = () => {
         <Reveal delay={50}>
           <div
             onClick={copyEmail}
-            className="neo-card group flex cursor-pointer flex-col items-center p-6 text-center transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(59,130,246,0.15)]"
+            className="neo-card group flex cursor-pointer flex-col items-center p-6 text-center transition-all duration-300 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(191,130,147,0.12)]"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent transition-transform duration-300 group-hover:scale-110">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent">
               <Mail className="h-6 w-6" />
             </div>
 
-            <h2 className="mt-4 font-display text-base font-bold text-ink">
+            <h2 className="mt-4 font-display text-[17px] font-semibold text-ink">
               {t.contact.emailCardTitle}
             </h2>
 
@@ -149,13 +149,13 @@ export const ContactPage: React.FC = () => {
           <Reveal delay={100}>
             <a
               href={`tel:${site.phoneHref}`}
-              className="neo-card group flex flex-col items-center p-6 text-center transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(59,130,246,0.15)]"
+              className="neo-card group flex flex-col items-center p-6 text-center transition-all duration-300 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(191,130,147,0.12)]"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent transition-transform duration-300 group-hover:scale-110">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent">
                 <Phone className="h-6 w-6" />
               </div>
 
-              <h2 className="mt-4 font-display text-base font-bold text-ink">
+              <h2 className="mt-4 font-display text-[17px] font-semibold text-ink">
                 {t.contact.phoneCardTitle}
               </h2>
 
@@ -177,13 +177,13 @@ export const ContactPage: React.FC = () => {
               href={site.linkedin}
               target="_blank"
               rel="noopener noreferrer"
-              className="neo-card group flex flex-col items-center p-6 text-center transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(59,130,246,0.15)]"
+              className="neo-card group flex flex-col items-center p-6 text-center transition-all duration-300 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(191,130,147,0.12)]"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent transition-transform duration-300 group-hover:scale-110">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent">
                 <LinkedinIcon className="h-6 w-6" />
               </div>
 
-              <h2 className="mt-4 font-display text-base font-bold text-ink">
+              <h2 className="mt-4 font-display text-[17px] font-semibold text-ink">
                 {t.contact.linkedinCardTitle}
               </h2>
 
@@ -211,7 +211,7 @@ export const ContactPage: React.FC = () => {
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-positive/10 text-positive">
                   <Check className="h-7 w-7" />
                 </div>
-                <h2 className="mt-4 font-display text-xl font-bold text-ink">
+                <h2 className="mt-4 font-display text-xl font-semibold text-ink">
                   {t.contact.successTitle}
                 </h2>
                 <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-ink-2">
@@ -328,7 +328,7 @@ export const ContactPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-linear-to-r from-accent to-accent-deep px-6 py-4 text-sm font-bold text-white shadow-md transition-all duration-200 hover:shadow-lg hover:shadow-accent/25 hover:brightness-110 active:scale-98 disabled:opacity-50 cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-accent-solid px-6 py-4 text-sm font-bold text-white shadow-md transition-all duration-200 hover:shadow-lg hover:shadow-accent/25 hover:brightness-110 active:scale-98 disabled:opacity-50 cursor-pointer"
                 >
                   <span>{isSubmitting ? t.contact.sending : t.contact.sendButton}</span>
                   <Send className="h-4 w-4" />

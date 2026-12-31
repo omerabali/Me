@@ -52,7 +52,7 @@ const AppContent: React.FC = () => {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper text-ink selection:bg-accent selection:text-white transition-colors duration-200">
+    <div className={`flex min-h-screen flex-col bg-paper text-ink selection:bg-accent-solid selection:text-white transition-colors duration-200 ${isAdmin ? '' : 'site'}`}>
       {/* Klavye ve ekran okuyucu kullanıcıları için içeriğe atlama */}
       <a
         href="#main"

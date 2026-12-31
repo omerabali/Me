@@ -10,7 +10,7 @@ const section = (key: string) => SECTIONS.find((s) => s.key === key)!;
 
 describe('panel içeriği', () => {
   it('hiç kayıt yokken sitede koddaki içerik görünür', () => {
-    for (const lang of ['tr', 'en', 'de'] as const) {
+    for (const lang of ['tr', 'en'] as const) {
       const { t, site, featured } = buildSite({}, lang);
       const certificateItems = translations[lang].about.certificateItems.map((c, i) => ({ ...c, file: CERTIFICATE_FILES[i] }));
       expect(t).toEqual({ ...translations[lang], about: { ...translations[lang].about, certificateItems } });
@@ -89,6 +89,10 @@ describe('panel içeriği', () => {
     expect(out.map((p) => p.name)).toEqual([b.name, a.name]);
     expect(out[0].image_url).toBe('/x.png');
     expect(out[0].features).toEqual(['bir']);
+    // Hazır maddeler karta çıkmaz; projeye panelden yazılanlar çıkar
+    expect(out[1].features).toEqual([]);
+    const own = { ...a, own_texts: true, features_tr: ['iki'] };
+    expect(pickFeatured([own], [{ project: a.name, image: '', highlights: [] }], 'tr')[0].features).toEqual(['iki']);
   });
 
   it('hazır içerik kaydedilebilir; eksik başlık ve bozuk adres kaydı engeller', () => {

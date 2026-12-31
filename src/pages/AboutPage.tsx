@@ -31,7 +31,7 @@ export const AboutPage: React.FC = () => {
         <aside className="lg:col-span-4">
           <div className="sticky top-24 neo-card flex flex-col items-center p-8 text-center">
             {/* Profil Avatarı & Çevrimiçi Noktası */}
-            <div className="relative mb-5 flex h-36 w-36 items-center justify-center overflow-hidden rounded-3xl border-2 border-rule bg-linear-to-b from-surface to-paper-sunk shadow-lg group">
+            <div className="relative mb-5 flex h-36 w-36 items-center justify-center overflow-hidden rounded-3xl border-2 border-rule bg-linear-to-b from-surface to-paper-sunk shadow-lg">
               {site.avatar && (
                 <img
                   src={fileUrl(site.avatar)}
@@ -40,7 +40,7 @@ export const AboutPage: React.FC = () => {
                   height={640}
                   decoding="async"
                   loading="eager"
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  className="h-full w-full object-cover"
                 />
               )}
               <span
@@ -54,7 +54,7 @@ export const AboutPage: React.FC = () => {
               {site.name}
             </h2>
 
-            <span className="mt-2 inline-flex items-center rounded-lg bg-accent/10 px-3 py-1 text-xs font-bold tracking-wider text-accent uppercase">
+            <span lang="en" className="mt-2 inline-flex items-center rounded-lg bg-accent/10 px-3 py-1 text-xs font-bold tracking-wider text-accent uppercase">
               {t.about.roleBadge}
             </span>
 
@@ -70,7 +70,7 @@ export const AboutPage: React.FC = () => {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="GitHub"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-rule bg-surface text-ink transition-all hover:border-ink hover:text-accent hover:scale-105"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-rule bg-surface text-ink transition-colors hover:border-ink hover:text-accent"
                 >
                   <GithubIcon className="h-4 w-4" />
                 </a>
@@ -82,7 +82,7 @@ export const AboutPage: React.FC = () => {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="LinkedIn"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-rule bg-surface text-ink transition-all hover:border-ink hover:text-accent hover:scale-105"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-rule bg-surface text-ink transition-colors hover:border-ink hover:text-accent"
                 >
                   <LinkedinIcon className="h-4 w-4" />
                 </a>
@@ -104,7 +104,7 @@ export const AboutPage: React.FC = () => {
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
                   <User className="h-4 w-4" />
                 </div>
-                <h1 className="font-display text-xl font-bold text-ink">
+                <h1 className="font-display text-xl font-semibold text-ink">
                   {t.about.title}
                 </h1>
               </div>
@@ -134,7 +134,7 @@ export const AboutPage: React.FC = () => {
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
                     <Sparkles className="h-4 w-4" />
                   </div>
-                  <h2 className="font-display text-xl font-bold text-ink">
+                  <h2 className="font-display text-xl font-semibold text-ink">
                     {t.about.skillsTitle}
                   </h2>
                 </div>
@@ -152,7 +152,7 @@ export const AboutPage: React.FC = () => {
                             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent">
                               <IconComponent className="h-3.5 w-3.5" />
                             </div>
-                            <h3 className="font-display text-sm font-bold text-ink">
+                            <h3 className="font-display text-sm font-semibold text-ink">
                               {cat.title}
                             </h3>
                           </div>
@@ -184,7 +184,7 @@ export const AboutPage: React.FC = () => {
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
                     <GraduationCap className="h-4 w-4" />
                   </div>
-                  <h2 className="font-display text-xl font-bold text-ink">
+                  <h2 className="font-display text-xl font-semibold text-ink">
                     {t.about.educationTitle}
                   </h2>
                 </div>
@@ -196,7 +196,7 @@ export const AboutPage: React.FC = () => {
                     <div className="neo-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
                       <div className="flex-1">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <h3 className="font-display text-base font-bold text-ink">
+                          <h3 className="font-display text-[17px] font-semibold text-ink">
                             {item.degree}
                           </h3>
                           <span className="rounded-md border border-rule px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
@@ -236,7 +236,7 @@ export const AboutPage: React.FC = () => {
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
                     <Award className="h-4 w-4" />
                   </div>
-                  <h2 className="font-display text-xl font-bold text-ink">
+                  <h2 className="font-display text-xl font-semibold text-ink">
                     {t.about.certificatesTitle}
                   </h2>
                 </div>
@@ -246,7 +246,7 @@ export const AboutPage: React.FC = () => {
                 {t.about.certificateItems.map((cert, i) => {
                   return (
                     <Reveal key={`${i}-${cert.title}`} delay={i * 50}>
-                      <div className="neo-card flex h-full flex-col justify-between p-5 transition-transform duration-200 hover:-translate-y-1">
+                      <div className="neo-card flex h-full flex-col justify-between p-5">
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-surface px-2.5 py-1 font-mono text-[11px] font-semibold text-accent">
@@ -258,7 +258,7 @@ export const AboutPage: React.FC = () => {
                             </span>
                           </div>
 
-                          <h3 className="mt-3 font-display text-sm font-bold text-ink">
+                          <h3 className="mt-3 font-display text-sm font-semibold text-ink">
                             {cert.title}
                           </h3>
 

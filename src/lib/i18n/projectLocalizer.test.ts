@@ -41,7 +41,6 @@ describe('getLocalizedProject', () => {
 
     expect(getLocalizedProject(me, 'tr').display_name).toContain('Kişisel Portfolyo');
     expect(getLocalizedProject(me, 'en').display_name).toContain('Personal Portfolio');
-    expect(getLocalizedProject(me, 'de').description).toContain('Modernes');
     expect(getLocalizedProject(me, 'tr').tech_stack).toContain('React 19');
   });
 
@@ -54,12 +53,10 @@ describe('getLocalizedProject', () => {
     expect(getLocalizedProject(me, 'en').display_name).toContain('Personal Portfolio');
   });
 
-  it('uses an English edit for German too, because the panel has no German field', () => {
+  it('uses an English edit only on the English page', () => {
     const me = fromApi('Me', ME, { title_en: 'My Site', description_en: 'New text' });
 
-    for (const lang of ['en', 'de'] as const) {
-      expect(getLocalizedProject(me, lang)).toMatchObject({ display_name: 'My Site', description: 'New text' });
-    }
+    expect(getLocalizedProject(me, 'en')).toMatchObject({ display_name: 'My Site', description: 'New text' });
     expect(getLocalizedProject(me, 'tr').display_name).toContain('Kişisel Portfolyo');
   });
 

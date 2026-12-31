@@ -53,17 +53,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
         '40-day internship technical archive and documentation',
       ],
     },
-    de: {
-      display_name: 'STAJ22001 — Praktikumsprojekte & Archiv',
-      description: 'Haupt-Praktikums-Repository mit Teilprojekten, Web-Worker-Performance-Studien und technischen Prototypen.',
-      readme_summary: 'Web Worker Parallelverarbeitung, ThreadLab Visualizer und technisches Archiv des Praktikums.',
-      tech_stack: ['TypeScript', 'Astro', 'React', 'Node.js', 'PostgreSQL'],
-      features: [
-        'Web Workers und Parallelverarbeitungs-Optimierungslabor',
-        'Moderne Webarchitekturen und Full-Stack-Prototypen',
-        '40-tägiges technisches Praktikumsarchiv und Dokumentation',
-      ],
-    },
   },
   'skill-identity-engine': {
     tr: {
@@ -88,17 +77,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
         'Personalized AI career coaching and roadmap generation engine',
       ],
     },
-    de: {
-      display_name: 'Skill Identity Engine — Talent-Radar',
-      description: 'KI-Karriereplattform: CV- & GitHub-Analyse, Skill-Gap-Erkennung, personalisierter KI-Coach und dynamische Karriere-Roadmap-Engine.',
-      readme_summary: 'KI-gestützter Karriere-Coach und Kompetenzmotor zur Analyse von Lebensläufen und GitHub-Aktivitäten.',
-      tech_stack: ['Python', 'FastAPI', 'PyTorch', 'Transformers', 'Cosine Radar', 'TypeScript'],
-      features: [
-        'Automatische Kompetenzextraktion aus Lebenslauf und GitHub-Aktivität',
-        'Dynamisches Skill-Gap-Radar im Vergleich zu Marktstandards',
-        'Personalisierte KI-Karriereberatung und Entwicklungs-Roadmap',
-      ],
-    },
   },
   'ai-job-genie': {
     tr: {
@@ -110,11 +88,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       display_name: 'AI-Job-Genie',
       description: 'AI-powered intelligent career and job matchmaking engine. LLM-based CV parsing and automated profile optimization system.',
       readme_summary: 'AI-powered career matchmaking and resume enhancement engine.',
-    },
-    de: {
-      display_name: 'AI-Job-Genie',
-      description: 'KI-gestützte Karriere- und Job-Matching-Engine. LLM-basierte Profilanalyse und automatisiertes Optimierungssystem.',
-      readme_summary: 'KI-gestützte Jobvermittlungs- und Lebenslauf-Optimierungsplattform.',
     },
   },
   'readme-genie': {
@@ -128,11 +101,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       description: 'Enterprise-grade documentation engine for high-velocity teams, generating production-ready READMEs and technical specs in seconds.',
       readme_summary: 'AI-powered documentation engine turning raw codebases into enterprise README files.',
     },
-    de: {
-      display_name: 'Readme GenAI',
-      description: 'KI-gestützte Dokumentations-Engine zur sekundenschnellen automatisierten Erstellung professioneller READMEs und technischer Spezifikationen.',
-      readme_summary: 'KI-gestützte Dokumentationsplattform für Entwicklerteams und Open-Source-Repositories.',
-    },
   },
   'desk-ai': {
     tr: {
@@ -144,11 +112,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       display_name: 'DeskAI (YOLOv8 & Ergonomics)',
       description: 'Autonomous desk layout and ergonomic posture evaluation ecosystem powered by YOLOv8 and FastAPI.',
       readme_summary: 'Computer Vision platform scoring desk ergonomics in real-time using YOLOv8.',
-    },
-    de: {
-      display_name: 'DeskAI (YOLOv8 & Ergonomie)',
-      description: 'Autonomes System zur Bewertung von Schreibtischordnung und Ergonomie basierend auf YOLOv8 und FastAPI.',
-      readme_summary: 'Computer Vision Plattform zur Echtzeit-Bewertung von Schreibtischergonomie mit YOLOv8.',
     },
   },
   'quiz-app': {
@@ -162,11 +125,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       description: 'Interactive academic assessment and dynamic mobile quiz platform built with Flutter and Dart.',
       readme_summary: 'Fluid mobile quiz and interactive testing application built with Flutter & Dart.',
     },
-    de: {
-      display_name: 'Quiz Hub (Flutter Mobile)',
-      description: 'Interaktive akademische Bewertungs- und dynamische mobile Quizplattform, entwickelt mit Flutter und Dart.',
-      readme_summary: 'Mobile Quiz- und interaktive Testanwendung mit Flutter & Dart.',
-    },
   },
   'ai-home-design': {
     tr: {
@@ -178,11 +136,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       display_name: 'AI Home Design',
       description: 'Generative AI & Computer Vision powered interior design and 3D visualization SaaS platform.',
       readme_summary: 'SaaS platform generating photorealistic 3D interior architecture renders from room photos via diffusion models.',
-    },
-    de: {
-      display_name: 'AI Home Design',
-      description: 'Generative KI- & Computer Vision-gestützte Innenarchitektur- und 3D-Visualisierungs-SaaS-Plattform.',
-      readme_summary: 'SaaS-Plattform zur Erstellung fotorealistischer 3D-Innenraumdesigns aus Fotos mittels generativer KI.',
     },
   },
   'farm-ai': {
@@ -196,11 +149,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       description: 'AgriTech SaaS & Smart Agriculture Decision Support System with mobile integration and AI-driven crop analytics.',
       readme_summary: 'Flutter & Python powered intelligent AgriTech assistant for crop disease diagnosis and yield prediction.',
     },
-    de: {
-      display_name: 'Farm AI',
-      description: 'AgriTech SaaS & Intelligentes landwirtschaftliches Entscheidungsunterstützungssystem mit mobiler App und KI-Assistent.',
-      readme_summary: 'Flutter- & Python-basierter Agrar-Assistent für Pflanzendiagnostik und Ertragsanalysen.',
-    },
   },
   'ai-medium-engine': {
     tr: {
@@ -212,11 +160,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       display_name: 'AI Medium Engine',
       description: 'Autonomous AI content generation engine & SaaS platform with trend scraping, SEO optimization, and zero-downtime architecture.',
       readme_summary: 'Autonomous AI technical publishing ecosystem with live trends and smart fallback generation.',
-    },
-    de: {
-      display_name: 'AI Medium Engine',
-      description: 'Autonome KI-Content-Generierungs-Engine & SaaS-Plattform mit Trendanalyse, SEO-Optimierung und Zero-Downtime-Architektur.',
-      readme_summary: 'Autonomes KI-Publishing-System mit Live-Trends und intelligenter Ausfallsicherheit.',
     },
   },
   'ai-medium-design': {
@@ -242,17 +185,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
         'One-click direct blog publishing and multi-tenant SaaS architecture',
       ],
     },
-    de: {
-      display_name: 'AI Medium Engine — Autonomes Content-SaaS',
-      description: 'Autonome KI-Content-Generierungs-Engine & SaaS-Plattform mit Trendanalyse, SEO-Optimierung und Zero-Downtime-Architektur.',
-      readme_summary: 'Autonomes KI-Publishing-System mit Live-Trends und intelligenter Ausfallsicherheit.',
-      tech_stack: ['React 18', 'Gemini 1.5 Flash', 'Tailwind CSS', 'Express.js', 'Framer Motion'],
-      features: [
-        'Live-Trend-Analyse mit autonomer Gemini 1.5 Flash Generierung',
-        'Zero-Downtime Smart Fallback für kontinuierliche Verfügbarkeit',
-        'Direkte Blog-Veröffentlichung und mandantenfähige SaaS-Architektur',
-      ],
-    },
   },
   'hotelmailbot': {
     tr: {
@@ -264,11 +196,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       display_name: 'InfluencerAI / HotelMailBot',
       description: 'Enterprise AI email triage and intent classification platform powered by Gemini 2.5 Flash for the hospitality industry.',
       readme_summary: 'Autonomous digital concierge classifying inbound hotel emails and drafting context-aware responses.',
-    },
-    de: {
-      display_name: 'InfluencerAI / HotelMailBot',
-      description: 'KI-gestützte E-Mail-Klassifizierungs- und Antwortplattform mit Gemini 2.5 Flash für die Hotellerie.',
-      readme_summary: 'Autonomer digitaler Concierge zur Klassifizierung und automatisierten Beantwortung von Gäste-E-Mails.',
     },
   },
   'chatter-stream': {
@@ -282,11 +209,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       description: 'Real-time asynchronous communication platform built with WebSockets, end-to-end security, and high concurrency.',
       readme_summary: 'High-throughput real-time chat platform with rooms, live typing indicators, and media sharing.',
     },
-    de: {
-      display_name: 'Chatter Stream',
-      description: 'Echtzeit-Nachrichtenplattform mit WebSocket-Architektur, Ende-zu-Ende-Sicherheit und hoher Parallelität.',
-      readme_summary: 'Hochperformante Echtzeit-Chat-Plattform mit Live-Streaming und Raumverwaltung.',
-    },
   },
   'health_insurance_pricing': {
     tr: {
@@ -298,11 +220,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       display_name: 'Health Insurance Pricing AI',
       description: 'Machine Learning powered health insurance premium prediction and demographic risk scoring engine using XGBoost and FastAPI.',
       readme_summary: 'Health insurance risk analytics and premium prediction engine.',
-    },
-    de: {
-      display_name: 'Health Insurance Pricing AI',
-      description: 'Maschinelles Lernen für Krankenversicherungsprämien-Vorhersage und demografische Risikobewertung mit XGBoost und FastAPI.',
-      readme_summary: 'KI-gestützte Risikobewertung und Prämienprognose für Versicherungen.',
     },
   },
   'lexis-app': {
@@ -316,11 +233,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       description: 'Flutter-powered AI language companion with spaced repetition, speech analysis, and personalized learning paths.',
       readme_summary: 'Intelligent mobile vocabulary and spaced repetition language platform.',
     },
-    de: {
-      display_name: 'Lexis App — Sprachlern-App',
-      description: 'Flutter-basierte KI-Sprachbegleit-App mit Spaced-Repetition, Sprachanalyse und personalisierten Lernpfaden.',
-      readme_summary: 'Intelligente mobile Vokabel- und Spaced-Repetition-Plattform.',
-    },
   },
   'terrawatch': {
     tr: {
@@ -333,11 +245,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       description: 'Geospatial AI platform analyzing multispectral satellite imagery for deforestation and environmental risk monitoring.',
       readme_summary: 'Satellite imagery processing platform for environmental monitoring and risk detection.',
     },
-    de: {
-      display_name: 'TerraWatch — Satelliten- & GIS-KI',
-      description: 'Geodaten-KI-Plattform zur Analyse von multispektralen Satellitenbildern zur Überwachung von Entwaldung und Umweltrisiken.',
-      readme_summary: 'Satellitenbild-Verarbeitungsplattform für Umweltmonitoring und Risikobewertung.',
-    },
   },
   'me': {
     tr: {
@@ -348,7 +255,7 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       features: [
         'React 19 & Tailwind CSS v4 modern editoryal neo-brutalist arayüz',
         'Canlı GitHub API ve README senkronizasyon motoru',
-        'TR, EN ve DE dillerinde tam reaktif çok dilli altyapı',
+        'TR ve EN dillerinde tam reaktif çok dilli altyapı',
       ],
     },
     en: {
@@ -359,18 +266,7 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       features: [
         'React 19 & Tailwind CSS v4 modern editorial neo-brutalist UI',
         'Live GitHub API and markdown README synchronization engine',
-        'Full reactive multilingual architecture supporting TR, EN, and DE',
-      ],
-    },
-    de: {
-      display_name: 'Me — Persönliches Portfolio & Engineering Showcase',
-      description: 'Modernes, redaktionelles Software-Portfolio mit React 19, Vite, TypeScript und Tailwind CSS v4.',
-      readme_summary: 'Persönliches Engineering-Portfolio und GitHub-Showcase.',
-      tech_stack: ['React 19', 'TypeScript', 'Tailwind CSS', 'Vite', 'FastAPI'],
-      features: [
-        'React 19 & Tailwind CSS v4 moderne redaktionelle Benutzeroberfläche',
-        'Live-GitHub-API- und Markdown-README-Synchronisations-Engine',
-        'Voll reaktive mehrsprachige Architektur für TR, EN und DE',
+        'Full reactive multilingual architecture supporting TR and EN',
       ],
     },
   },
@@ -393,16 +289,6 @@ const PROJECT_TRANSLATIONS: Record<string, Partial<Record<Language, ProjectTextM
       features: [
         'Open-source highlights and GitHub profile overview',
         'Engineering competencies and technology matrix',
-      ],
-    },
-    de: {
-      display_name: 'omerabali — GitHub-Entwicklerprofil & Ökosystem',
-      description: 'Software-Engineering-Kompetenzen, Open-Source-Arbeiten und persönliche GitHub-Entwicklerprofil-Dokumentation.',
-      readme_summary: 'Persönliches GitHub-Entwicklerprofil und Open-Source-Ökosystem.',
-      tech_stack: ['Markdown', 'GitHub Actions', 'Python', 'TypeScript'],
-      features: [
-        'Open-Source-Highlights und GitHub-Profilübersicht',
-        'Engineering-Kompetenzen und Technologiematrix',
       ],
     },
   },
@@ -430,7 +316,6 @@ function adminText(project: Project, value?: string | null): string | undefined 
 /**
  * Projenin bir dildeki metinleri; o dilde yoksa boş. Panelden kaydedilmiş projede yalnızca paneldeki metin,
  * diğerlerinde öncelik: admin'de elle yazılan > koddaki hazır metin > veritabanı.
- * Panelde Almanca alanı yoktur; Almanca sayfada İngilizcesi görünür.
  */
 export function projectTexts(project: Project, lang: Language) {
   const tr = lang === 'tr';

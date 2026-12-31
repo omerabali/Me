@@ -24,7 +24,7 @@
 Bu repo; **Ömer Abalı**'nın yapay zeka (Deep Learning, RAG, PyTorch), çapraz platform mobil (Flutter/Dart) ve modern Full-Stack mimarilerini (React 19, FastAPI, Neon Serverless PostgreSQL) bir araya getiren editoryal mühendislik portfolyosudur.
 
 ### ✨ Temel Özellikler
-- 🌍 **Üç Dilli Mimari (i18n):** Türkçe (TR), İngilizce (EN) ve Almanca (DE) dillerinde anında reaktif dil değişimi.
+- 🌍 **İki Dilli Mimari (i18n):** Türkçe (TR) ve İngilizce (EN) dillerinde anında reaktif dil değişimi.
 - 🎨 **Neo-Brutalist & Editoryal Tasarım:** Yüksek kontrastlı tipografi, cam ve kâğıt yüzey geçişleri, pürüzsüz micro-interaction animasyonları.
 - ⚡ **Otomatik GitHub Entegrasyonu:** `scripts/fetch-repos.ts` build-time senkronizasyonu ile 59+ GitHub deposunun README, teknoloji etiketleri ve istatistiklerinin statik olarak paketlenmesi.
 - 🏆 **Doğrulanmış Sertifikalar:** CV'deki 7 resmi eğitim ve sertifikanın (Tech Istanbul, BTK Akademi, Udemy) doğrulanmış rozetlerle sunumu.
