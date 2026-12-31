@@ -75,9 +75,9 @@ export const ContactPage: React.FC = () => {
     }
 
     // 2. E-posta istemcisini hazırla ve tetikle
-    const subject = encodeURIComponent(`${values.name} — Portfolio Contact`);
+    const subject = encodeURIComponent(`${values.name} — ${t.contact.mailSubject}`);
     const body = encodeURIComponent(
-      `Hello Ömer,\n\n${values.message}\n\nSender: ${values.name} (${values.email})`
+      `${values.message}\n\n${values.name} (${values.email})`
     );
 
     window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
@@ -203,7 +203,7 @@ export const ContactPage: React.FC = () => {
       {/* -------------------------------------------------------------------
           ALT FORM KARTI (Screenshot 5)
       ------------------------------------------------------------------- */}
-      <div className="mx-auto mt-10 max-w-2xl">
+      {site.showContactForm === 'on' && (<div className="mx-auto mt-10 max-w-2xl">
         <Reveal delay={200}>
           <div className="neo-card p-8 md:p-10 border border-rule/80 dark:border-rule-strong/80 shadow-md">
             {submitted ? (
@@ -337,7 +337,7 @@ export const ContactPage: React.FC = () => {
             )}
           </div>
         </Reveal>
-      </div>
+      </div>)}
     </div>
   );
 };

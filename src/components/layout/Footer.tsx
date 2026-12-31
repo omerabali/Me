@@ -37,12 +37,12 @@ export const Footer: React.FC = () => {
               <Link to="/" className="transition-colors hover:text-accent">
                 {t.nav.home}
               </Link>
-              <Link to="/about" className="transition-colors hover:text-accent">
+              {site.showAbout === 'on' && (<Link to="/about" className="transition-colors hover:text-accent">
                 {t.nav.about}
-              </Link>
-              <Link to="/experience" className="transition-colors hover:text-accent">
+              </Link>)}
+              {site.showExperience === 'on' && (<Link to="/experience" className="transition-colors hover:text-accent">
                 {t.nav.experience}
-              </Link>
+              </Link>)}
               <Link to="/projects" className="transition-colors hover:text-accent">
                 {t.nav.projects}
               </Link>

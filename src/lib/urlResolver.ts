@@ -14,6 +14,9 @@ export type UrlKind = 'image' | 'link';
 
 const DEFAULT_OWNER = 'omerabali';
 
+/** Reponun sahibi, projenin GitHub adresinden */
+export const repoOwner = (githubUrl?: string | null): string | undefined => githubUrl?.match(/github\.com\/([\w-]+)\/[^/]/i)?.[1];
+
 /**
  * Göreli veya mutlak path'i normalize eder (.. ve . çözümü).
  * Repo kökünden yukarı çıkılması engellenir.

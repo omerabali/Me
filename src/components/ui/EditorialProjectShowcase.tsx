@@ -10,7 +10,7 @@ import {
 import { GithubIcon } from './Icons';
 import { fileUrl } from '../../lib/apiClient';
 import { useTranslation } from '../../lib/i18n/LanguageContext';
-import { getLocalizedCategory } from '../../lib/i18n/projectLocalizer';
+import { findCategory } from '../../lib/i18n/projectLocalizer';
 import type { Project } from '../../types/project';
 import aiMediumShot from '../../assets/projects/ai-medium.webp';
 import beaconShot from '../../assets/projects/beacon.webp';
@@ -42,7 +42,8 @@ export const EditorialProjectShowcase: React.FC<EditorialProjectShowcaseProps> =
   project,
   index,
 }) => {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
+  const category = findCategory(project.category, t.categories);
   const isReversed = index % 2 === 1;
   const screenshot = getProjectScreenshot(project);
   const detailPath = `/projects/${project.slug || project.name}`;
@@ -90,10 +91,10 @@ export const EditorialProjectShowcase: React.FC<EditorialProjectShowcaseProps> =
       >
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-rule/60 pb-4">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-accent/25 bg-accent/10 px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+            {category && <span className="inline-flex items-center gap-1.5 rounded-md border border-accent/25 bg-accent/10 px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
               <Sparkles className="h-3 w-3" />
-              <span>{getLocalizedCategory(project.category, language)}</span>
-            </span>
+              <span>{category.title}</span>
+            </span>}
 
             {project.homepage && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -108,9 +109,7 @@ export const EditorialProjectShowcase: React.FC<EditorialProjectShowcaseProps> =
           </h3>
 
           <p className="mt-3 text-sm leading-relaxed text-ink-2">
-            {project.description ||
-              project.readme_summary ||
-              'Software architecture and engineering solution.'}
+            {project.description || project.readme_summary}
           </p>
 
           {project.features && project.features.length > 0 && (
@@ -149,7 +148,7 @@ export const EditorialProjectShowcase: React.FC<EditorialProjectShowcaseProps> =
               <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Link>
           ) : (
-            <span className="text-xs text-ink-3">README henüz yayınlanmadı</span>
+            <span className="text-xs text-ink-3">{t.featured.readmeMissing}</span>
           )}
 
           <div className="flex items-center gap-2">

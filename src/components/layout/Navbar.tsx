@@ -29,11 +29,15 @@ export const Navbar: React.FC = () => {
 
   const navItems = [
     { label: t.nav.home, path: '/' },
-    { label: t.nav.about, path: '/about' },
-    { label: t.nav.experience, path: '/experience' },
+    ...(site.showAbout === 'on' ? [{ label: t.nav.about, path: '/about' }] : []),
+    ...(site.showExperience === 'on' ? [{ label: t.nav.experience, path: '/experience' }] : []),
     { label: t.nav.projects, path: '/projects' },
     { label: t.nav.contact, path: '/contact' },
   ];
+
+  const languages = LANGUAGES.filter(
+    ({ code }) => code === 'tr' || (code === 'en' ? site.showEnglish : site.showGerman) === 'on',
+  );
 
   const close = useCallback(() => {
     setOpen(false);
@@ -143,11 +147,11 @@ export const Navbar: React.FC = () => {
           </nav>
 
           <div className="mt-auto border-t border-rule pt-5">
-            <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-ink-3">
+            {languages.length > 1 && <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-ink-3">
               Dil / Language
-            </p>
-            <div className="flex items-center gap-2 rounded-xl border border-rule bg-surface p-1.5">
-              {LANGUAGES.map((lang) => (
+            </p>}
+            <div className={cn('items-center gap-2 rounded-xl border border-rule bg-surface p-1.5', languages.length > 1 ? 'flex' : 'hidden')}>
+              {languages.map((lang) => (
                 <button
                   key={lang.code}
                   type="button"
@@ -168,7 +172,7 @@ export const Navbar: React.FC = () => {
             </div>
 
             <p className="mt-5 font-mono text-xs text-ink-3">{site.email}</p>
-            <p className="mt-1 text-xs text-ink-3">© 2026 {site.name}</p>
+            <p className="mt-1 text-xs text-ink-3">© {new Date().getFullYear()} {site.name}</p>
           </div>
         </div>
       </div>,
@@ -216,7 +220,7 @@ export const Navbar: React.FC = () => {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="relative hidden md:block" ref={langMenuRef}>
+            <div className={cn('relative hidden', languages.length > 1 && 'md:block')} ref={langMenuRef}>
               <button
                 type="button"
                 onClick={() => setLangMenuOpen((v) => !v)}
@@ -230,7 +234,7 @@ export const Navbar: React.FC = () => {
 
               {langMenuOpen && (
                 <div className="absolute right-0 top-full z-[60] mt-2 w-32 rounded-xl border border-rule bg-paper p-1.5 shadow-xl">
-                  {LANGUAGES.map((lang) => (
+                  {languages.map((lang) => (
                     <button
                       key={lang.code}
                       type="button"

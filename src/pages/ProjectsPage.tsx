@@ -12,12 +12,7 @@ import { Reveal } from '../components/ui/Reveal';
 import { Skeleton } from '../components/ui/Skeleton';
 import { GithubIcon } from '../components/ui/Icons';
 import { useTranslation } from '../lib/i18n/LanguageContext';
-import {
-  CANONICAL_CATEGORIES,
-  normalizeCategoryKey,
-  getLocalizedCategory,
-  getLocalizedProject,
-} from '../lib/i18n/projectLocalizer';
+import { findCategory, getLocalizedProject } from '../lib/i18n/projectLocalizer';
 const ALL = 'all';
 
 export const ProjectsPage: React.FC = () => {
@@ -29,19 +24,13 @@ export const ProjectsPage: React.FC = () => {
     return projects.map((p) => getLocalizedProject(p, language));
   }, [projects, language]);
 
-  const categories = useMemo(() => {
-    return [ALL, ...CANONICAL_CATEGORIES];
-  }, []);
-
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase(language === 'tr' ? 'tr' : 'en');
 
     const result = localizedProjects.filter((p) => {
-      const rawProject = projects.find((rp) => rp.slug === p.slug || rp.name === p.name);
-
-      // 1. Kategori Kontrolü (Normalize edilmiş 4 ana kategoriyle %100 kusursuz eşleşme)
-      const projectCatKey = normalizeCategoryKey(p.category || rawProject?.category);
-      if (category !== ALL && projectCatKey !== category) {
+      // 1. Kategori Kontrolü
+      const projectCategory = findCategory(p.category, t.categories);
+      if (category !== ALL && projectCategory?.id !== category) {
         return false;
       }
 
@@ -51,8 +40,8 @@ export const ProjectsPage: React.FC = () => {
       const name = (p.name || '').toLocaleLowerCase('en');
       const displayName = (p.display_name || '').toLocaleLowerCase(language === 'tr' ? 'tr' : 'en');
       const slug = (p.slug || '').toLocaleLowerCase('en');
-      const tech = (p.tech_stack || []).map((t) => t.toLocaleLowerCase('en'));
-      const catLocalized = (p.category || '').toLocaleLowerCase(language === 'tr' ? 'tr' : 'en');
+      const tech = (p.tech_stack || []).map((x) => x.toLocaleLowerCase('en'));
+      const catLocalized = (projectCategory?.title || '').toLocaleLowerCase(language === 'tr' ? 'tr' : 'en');
 
       // A) İsim veya Başlık doğrudan eşleşmesi (örn: "me" yazınca repo adı "Me" olan proje anında eşleşir)
       if (name === q || slug === q || displayName === q) return true;
@@ -93,7 +82,7 @@ export const ProjectsPage: React.FC = () => {
       const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
       return timeB - timeA;
     });
-  }, [localizedProjects, projects, category, query, language]);
+  }, [localizedProjects, t.categories, category, query, language]);
 
   return (
     <div className="shell py-12 md:py-16">
@@ -122,9 +111,8 @@ export const ProjectsPage: React.FC = () => {
           aria-label="Kategori filtresi"
           className="flex flex-wrap items-center gap-2"
         >
-          {categories.map((cat) => {
+          {[{ id: ALL, title: t.projects.allFilter }, ...t.categories].map(({ id: cat, title: label }) => {
             const active = category === cat;
-            const label = cat === ALL ? t.projects.allFilter : getLocalizedCategory(cat, language);
             return (
               <button
                 key={cat}
@@ -205,9 +193,9 @@ export const ProjectsPage: React.FC = () => {
                     </div>
 
                     {/* Kategori Rozeti */}
-                    <div className="absolute top-3 left-3">
+                    <div className="absolute top-3 left-3" hidden={!findCategory(project.category, t.categories)}>
                       <span className="rounded-md border border-rule bg-surface/90 px-2.5 py-1 text-[10px] font-bold tracking-wider text-accent uppercase backdrop-blur-xs">
-                        {project.category || 'Software'}
+                        {findCategory(project.category, t.categories)?.title}
                       </span>
                     </div>
 
@@ -230,9 +218,7 @@ export const ProjectsPage: React.FC = () => {
                       </h2>
 
                       <p className="mt-2 text-xs leading-relaxed text-ink-2 line-clamp-3">
-                        {project.description ||
-                          project.readme_summary ||
-                          'Modern software and architecture solution.'}
+                        {project.description || project.readme_summary}
                       </p>
                     </div>
 

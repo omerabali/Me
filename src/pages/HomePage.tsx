@@ -52,7 +52,7 @@ export const HomePage: React.FC = () => {
       {/* -------------------------------------------------------------------
           2. KAYAN YAZI (MARQUEE) — GERÇEK TEKNİK ALTYAPI (DİNAMİK ÇEVİRİ)
       ------------------------------------------------------------------- */}
-      {t.home.marqueeItems.length > 0 && (
+      {site.showMarquee === 'on' && t.home.marqueeItems.length > 0 && (
         <section className="w-full -my-8">
           <Marquee items={t.home.marqueeItems} />
         </section>
@@ -61,7 +61,7 @@ export const HomePage: React.FC = () => {
       {/* -------------------------------------------------------------------
           3. HAKKIMDA & MÜHENDİSLİK FELSEFESİ (ÖMER ABALI KİMLİĞİ)
       ------------------------------------------------------------------- */}
-      <section className="shell">
+      {site.showIntro === 'on' && (<section className="shell">
         <Reveal>
           <div className="border-t border-rule pt-12">
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16 items-start">
@@ -70,7 +70,7 @@ export const HomePage: React.FC = () => {
                 <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink leading-tight">
                   {t.home.manifestoTitle}
                 </h2>
-                <div className="mt-8">
+                {site.showAbout === 'on' && <div className="mt-8">
                   <Link
                     to="/about"
                     className="group inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ink hover:text-accent transition-colors"
@@ -78,7 +78,7 @@ export const HomePage: React.FC = () => {
                     <span>{t.home.readJourney}</span>
                     <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                   </Link>
-                </div>
+                </div>}
               </div>
 
               {/* Sağ Kolon: Anlatı + Saf Tipografik İstatistikler */}
@@ -89,14 +89,14 @@ export const HomePage: React.FC = () => {
 
                 {/* Temiz Tipografik Sayılar */}
                 <div className="mt-12 grid grid-cols-3 gap-6 sm:gap-10 border-t border-rule pt-8">
-                  <div>
+                  {site.showRepoCount === 'on' && <div>
                     <div className="font-display text-3xl sm:text-5xl font-black text-ink tracking-tight">
                       {loading ? <Skeleton className="h-10 w-16" /> : <CountUp end={total} />}
                     </div>
                     <span className="font-mono text-[11px] text-ink-3 uppercase tracking-wider block mt-1 font-semibold">
                       {t.home.statRepos}
                     </span>
-                  </div>
+                  </div>}
 
                   {site.gpa && (
                     <div>
@@ -124,12 +124,12 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
         </Reveal>
-      </section>
+      </section>)}
 
       {/* -------------------------------------------------------------------
           4. SEÇİLMİŞ ÇALIŞMALAR (PROJELER)
       ------------------------------------------------------------------- */}
-      {(featured.length > 0 || loading || !contentReady) && (
+      {site.showFeatured === 'on' && (featured.length > 0 || loading || !contentReady) && (
         <section className="shell">
           <Reveal>
             <div className="border-t border-rule pt-12">
@@ -174,7 +174,7 @@ export const HomePage: React.FC = () => {
       {/* -------------------------------------------------------------------
           5. UZMANLIK ALANLARI VE HİZMETLER
       ------------------------------------------------------------------- */}
-      {t.home.services.length > 0 && (
+      {site.showServices === 'on' && t.home.services.length > 0 && (
         <section className="shell">
           <Reveal>
             <div className="border-t border-rule pt-12">
@@ -215,7 +215,7 @@ export const HomePage: React.FC = () => {
       {/* -------------------------------------------------------------------
           6. NEDEN BİRLİKTE ÇALIŞMALIYIZ (ÇALIŞMA PRENSİPLERİ)
       ------------------------------------------------------------------- */}
-      {t.home.whyWorkItems.length > 0 && (
+      {site.showWhy === 'on' && t.home.whyWorkItems.length > 0 && (
         <section className="shell">
           <Reveal>
             <div className="border-t border-rule pt-12">
@@ -244,7 +244,7 @@ export const HomePage: React.FC = () => {
       {/* -------------------------------------------------------------------
           7. BÜYÜK FİNAL ÇAĞRISI (İLETİŞİM)
       ------------------------------------------------------------------- */}
-      <section className="shell">
+      {site.showFinalCta === 'on' && (<section className="shell">
         <Reveal>
           <div className="border-t border-rule pt-16 sm:pt-24 pb-16">
             {/* Büyük Tipografik Çağrı */}
@@ -282,8 +282,7 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
         </Reveal>
-      </section>
-
+      </section>)}
     </div>
   );
 };

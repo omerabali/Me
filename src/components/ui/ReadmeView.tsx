@@ -10,6 +10,7 @@ import rehypeHighlight from 'rehype-highlight';
 import 'highlight.js/styles/github-dark.css';
 import 'remark-github-blockquote-alert/alert.css';
 import { Check, Copy, ImageOff } from 'lucide-react';
+import { useTranslation } from '../../lib/i18n/LanguageContext';
 import { nodeText } from '../../lib/nodeText';
 import { resolveUrl, getImageFallbackUrls } from '../../lib/urlResolver';
 
@@ -150,6 +151,7 @@ const rehypeResolveUrlsPlugin = (ctx: { owner: string; repo: string }) => () => 
  * Resim bileşeni: jsDelivr -> raw.githubusercontent -> Hata Kutusu fallback zinciri
  */
 function MarkdownImage({ node: _node, src, alt, 'data-fallback': dataFallback, ...rest }: any) {
+  const text = useTranslation().t.projectPage;
   const [currentSrc, setCurrentSrc] = useState(src);
   const [hasFailed, setHasFailed] = useState(false);
   const triedFallback = useRef(false);
@@ -173,7 +175,7 @@ function MarkdownImage({ node: _node, src, alt, 'data-fallback': dataFallback, .
     return (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md border border-rule bg-paper text-ink-3 text-xs my-1 select-none">
         <ImageOff className="w-3.5 h-3.5 text-ink-3 shrink-0" />
-        <span>Görsel yüklenemedi {alt ? `(${alt})` : ''}</span>
+        <span>{text.imageError} {alt ? `(${alt})` : ''}</span>
       </span>
     );
   }
@@ -199,6 +201,7 @@ function MarkdownImage({ node: _node, src, alt, 'data-fallback': dataFallback, .
  * Parse hatasında mermaid'in "bomb" UI'sını bastırıp ham kodu gösterir.
  */
 function MermaidBlock({ code }: { code: string }) {
+  const text = useTranslation().t.projectPage;
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
 
@@ -259,7 +262,7 @@ function MermaidBlock({ code }: { code: string }) {
     return (
       <div className="my-4 overflow-hidden rounded-xl border border-amber-500/30 bg-[#0d1117]">
         <div className="border-b border-white/10 px-4 py-1.5 font-mono text-[11px] text-amber-200/90">
-          mermaid — diyagram çizilemedi, ham kaynak
+          {text.diagramError}
         </div>
         <pre className="m-0 overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[#e6edf3]">
           <code>{code}</code>
@@ -280,6 +283,7 @@ function MermaidBlock({ code }: { code: string }) {
  * Kod bloğu ve Kopyala butonu
  */
 function CodeBlock({ children, className, ...props }: any) {
+  const text = useTranslation().t.projectPage;
   const [copied, setCopied] = useState(false);
   const textContent = nodeText(children).replace(/\n$/, '');
   const match = /language-(\w+)/.exec(className || '');
@@ -307,17 +311,17 @@ function CodeBlock({ children, className, ...props }: any) {
           type="button"
           onClick={handleCopy}
           className="flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-xs text-[#8b949e] transition-colors hover:bg-white/5 hover:text-[#e6edf3]"
-          title="Kodu kopyala"
+          title={text.copyCode}
         >
           {copied ? (
             <>
               <Check className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="font-sans text-emerald-400">Kopyalandı!</span>
+              <span className="font-sans text-emerald-400">{text.codeCopied}</span>
             </>
           ) : (
             <>
               <Copy className="h-3.5 w-3.5" />
-              <span className="font-sans">Kopyala</span>
+              <span className="font-sans">{text.copyCode}</span>
             </>
           )}
         </button>

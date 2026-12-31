@@ -18,13 +18,26 @@ export const SITE = {
   linkedin: 'https://linkedin.com/in/omerabali',
   gpa: '3.62',
   algorithmCount: '400+',
+  /** Giriş ekranındaki portre ve Hakkımda'daki profil fotoğrafı (public/) */
+  heroImage: '/profile-avatar-studio.webp',
+  avatar: '/profile-avatar.webp',
+  /** Boşsa src/assets/logo.webp */
+  logo: '',
+  favicon: '/favicon.png',
+  // Göster / gizle: 'on' | 'off'
+  showMarquee: 'on',
+  showIntro: 'on',
+  showRepoCount: 'on',
+  showFeatured: 'on',
+  showServices: 'on',
+  showWhy: 'on',
+  showFinalCta: 'on',
+  showAbout: 'on',
+  showExperience: 'on',
+  showSkills: 'on',
+  showEducation: 'on',
+  showCertificates: 'on',
+  showContactForm: 'on',
+  showEnglish: 'on',
+  showGerman: 'on',
 } as const;
-
-export const NAV_ITEMS = [
-  { label: 'Ana Sayfa', path: '/' },
-  { label: 'Hakkımda', path: '/about' },
-  { label: 'Deneyim', path: '/experience' },
-  { label: 'Projeler', path: '/projects' },
-  { label: 'İletişim', path: '/contact' },
-] as const;
-

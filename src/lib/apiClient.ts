@@ -48,6 +48,42 @@ export function adminJsonHeaders(): HeadersInit {
   return headers;
 }
 
+/** API'deki kaydı sitenin kullandığı biçime çevirir. */
+export function toProject(p: any): Project {
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.repo_name || p.slug,
+    repo_name: p.repo_name,
+    display_name: p.title_tr,
+    title_tr: p.title_tr,
+    title_en: p.title_en,
+    description: p.description_tr,
+    description_tr: p.description_tr,
+    description_en: p.description_en,
+    category: p.category,
+    tech_stack: p.tags || [],
+    tags: p.tags || [],
+    features: [],
+    features_tr: p.features_tr || [],
+    features_en: p.features_en || [],
+    own_texts: p.own_texts === true,
+    github_url: p.github_url,
+    demo_url: p.demo_url,
+    homepage: p.demo_url,
+    cover_image_url: p.cover_image_url,
+    image_url: p.cover_image_url,
+    stars: p.stars || 0,
+    forks: p.forks || 0,
+    topics: p.tags || [],
+    has_readme: p.has_readme,
+    sort_order: p.sort_order,
+    is_published: true,
+    updated_at: p.updated_at,
+    created_at: p.updated_at,
+  };
+}
+
 /**
  * Public: Yayındaki tüm projeleri listeler (README gövdesi hariç, has_readme dahil)
  */
@@ -65,35 +101,7 @@ export async function fetchPublicProjects(): Promise<Project[]> {
   if (!Array.isArray(rawList) || rawList.length === 0) {
     throw new Error('API proje döndürmedi');
   }
-  return rawList.map((p: any) => ({
-    id: p.id,
-    slug: p.slug,
-    name: p.repo_name || p.slug,
-    repo_name: p.repo_name,
-    display_name: p.title_tr,
-    title_tr: p.title_tr,
-    title_en: p.title_en,
-    description: p.description_tr,
-    description_tr: p.description_tr,
-    description_en: p.description_en,
-    category: p.category,
-    tech_stack: p.tags || [],
-    tags: p.tags || [],
-    features: [],
-    github_url: p.github_url,
-    demo_url: p.demo_url,
-    homepage: p.demo_url,
-    cover_image_url: p.cover_image_url,
-    image_url: p.cover_image_url,
-    stars: p.stars || 0,
-    forks: p.forks || 0,
-    topics: p.tags || [],
-    has_readme: p.has_readme,
-    sort_order: p.sort_order,
-    is_published: true,
-    updated_at: p.updated_at,
-    created_at: p.updated_at,
-  }));
+  return rawList.map(toProject);
 }
 
 /**
@@ -114,35 +122,10 @@ export async function fetchPublicProjectDetail(slug: string): Promise<ProjectDet
 
   const p = await res.json();
   return {
-    id: p.id,
-    slug: p.slug,
-    name: p.repo_name || p.slug,
-    repo_name: p.repo_name,
-    display_name: p.title_tr,
-    title_tr: p.title_tr,
-    title_en: p.title_en,
-    description: p.description_tr,
-    description_tr: p.description_tr,
-    description_en: p.description_en,
-    category: p.category,
-    tech_stack: p.tags || [],
-    tags: p.tags || [],
-    features: [],
-    github_url: p.github_url,
-    demo_url: p.demo_url,
-    homepage: p.demo_url,
-    cover_image_url: p.cover_image_url,
-    image_url: p.cover_image_url,
-    stars: p.stars || 0,
-    forks: p.forks || 0,
-    topics: p.tags || [],
-    has_readme: p.has_readme,
+    ...toProject(p),
     readme_markdown: p.readme_markdown,
     readme_raw: p.readme_markdown,
     readme_updated_at: p.readme_updated_at,
-    sort_order: p.sort_order,
-    is_published: true,
-    updated_at: p.updated_at,
   };
 }
 
@@ -162,7 +145,9 @@ export async function fetchProjectPage(slug: string): Promise<ProjectDetail | nu
 /** Panelden yüklenen dosyalar API'dedir; API başka adresteyse (GitHub Pages) yol ona göre tamamlanır. */
 export function fileUrl(path: string): string {
   const encoded = /%[0-9a-f]{2}/i.test(path) ? path : encodeURI(path);
-  return path.startsWith('/api/files/') ? API_BASE + encoded : encoded;
+  if (path.startsWith('/api/files/')) return API_BASE + encoded;
+  // GitHub Pages'te site /Me/ altında durur
+  return path.startsWith('/') ? import.meta.env.BASE_URL + encoded.slice(1) : encoded;
 }
 
 /**
@@ -247,7 +232,7 @@ export async function fetchAdminProjects(): Promise<AdminProject[]> {
 /**
  * Admin: Proje oluştur
  */
-export async function createAdminProject(data: Partial<AdminProject>): Promise<AdminProject> {
+export async function createAdminProject(data: Partial<AdminProject> & { readme_from_github?: boolean }): Promise<AdminProject> {
   const res = await fetch(`${API_BASE}/api/admin/projects`, {
     method: 'POST',
     credentials: 'include',
@@ -320,6 +305,35 @@ export interface GitHubSyncResult {
   failed?: string[];
   /** GitHub'da artık açık olmadığı için taslağa alınanlar */
   hidden?: string[];
+  /** Canlı linki bulunan veya değişenler */
+  linked?: string[];
+  /** Sitedeki canlı linki açılmayanlar */
+  dead_links?: string[];
+}
+
+export interface DemoCandidate {
+  url: string;
+  status: 'live' | 'dead' | 'unknown';
+}
+
+/** README'den (ve GitHub'dan) çıkarılan form alanları */
+export interface ReadmeCard {
+  title_tr: string | null;
+  description_tr: string | null;
+  description_en: string | null;
+  category: string;
+  tags: string[];
+  cover_image_url: string | null;
+  features_tr: string[];
+  features_en: string[];
+  /** Açıldığı denenmiş canlı link */
+  demo_url: string | null;
+  demo_candidates: DemoCandidate[];
+  repo_name?: string;
+  github_url?: string;
+  stars?: number;
+  forks?: number;
+  readme_markdown?: string | null;
 }
 
 /**
@@ -336,22 +350,6 @@ export async function githubSync(run = false): Promise<GitHubSyncResult | null> 
     throw new Error(err.detail || 'Eşitleme yanıt vermedi. Birazdan tekrar deneyin.');
   }
   return (await res.json()).last;
-}
-
-/**
- * Admin: GitHub'dan form alanlarını tek seferlik otomatik doldur (README çekmez)
- */
-export async function importGitHubMeta(repoName: string): Promise<any> {
-  const res = await fetch(`${API_BASE}/api/admin/projects/import-github-meta/${encodeURIComponent(repoName.trim())}`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: adminJsonHeaders(),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: 'GitHub bilgileri alınamadı.' }));
-    throw new Error(err.detail || 'GitHub bilgileri alınamadı.');
-  }
-  return res.json();
 }
 
 async function adminRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -390,6 +388,12 @@ export interface AdminMessage {
   is_read: boolean;
 }
 
+/** Repoyu ve README'sini GitHub'dan okuyup form alanlarını çıkarır; hiçbir şey kaydetmez. */
+export const importGitHubMeta = (repo: string) =>
+  adminRequest<ReadmeCard>(`projects/import-github-meta/${encodeURIComponent(repo.trim())}`, 'POST');
+/** Yapıştırılan README'den form alanlarını çıkarır; hiçbir şey kaydetmez. */
+export const parseReadme = (markdown: string, repoName: string) =>
+  adminRequest<ReadmeCard>('projects/parse-readme', 'POST', { markdown, repo_name: repoName });
 export const fetchAdminContent = () => adminRequest<AdminContent>('content');
 export const saveContentSection = (key: string, value: unknown) => adminRequest<unknown>(`content/${key}`, 'PUT', value);
 export const resetContentSection = (key: string) => adminRequest<unknown>(`content/${key}`, 'DELETE');

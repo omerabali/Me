@@ -39,6 +39,7 @@ function clean(field: Field, raw: unknown): Text {
     return Array.isArray(raw) ? raw.filter((s): s is string => typeof s === 'string' && s.trim() !== '') : [];
   }
   const text = typeof raw === 'string' ? raw : '';
+  if (field.kind === 'toggle') return text === 'off' ? 'off' : 'on';
   return isLinkField(field) && !isValidLink(text) ? '' : text;
 }
 
@@ -92,8 +93,8 @@ export function buildSite(docs: ContentDocs, lang: Language): SiteModel {
       model = setPath(model, section.list.path, items);
     }
   }
-  const { phone } = model.site;
-  model.site = { ...model.site, phoneHref: phone.replace(/[^+\d]/g, '') };
+  const { phone, name } = model.site;
+  model.site = { ...model.site, phoneHref: phone.replace(/[^+\d]/g, ''), cvDownloadName: `${name} Cv.pdf` };
   return model;
 }
 
@@ -137,7 +138,7 @@ export function sectionDoc(section: Section, saved: unknown): SectionDoc {
 export function emptyItem(section: Section): Item {
   return Object.fromEntries(
     (section.list?.fields ?? []).map((f) => {
-      const blank: Text = f.kind === 'lines' ? [] : '';
+      const blank: Text = f.kind === 'lines' ? [] : f.kind === 'id' ? `ozel-${Date.now().toString(36)}` : '';
       return [f.path, f.shared ? blank : { tr: blank, en: blank }];
     })
   );

@@ -17,7 +17,9 @@ import { fetchProjectPage } from '../lib/apiClient';
 import { showWithFallback } from '../lib/showWithFallback';
 import { getStaticProjectDetail } from '../lib/staticProjects';
 import { useTranslation } from '../lib/i18n/LanguageContext';
-import { getLocalizedProject } from '../lib/i18n/projectLocalizer';
+import { setPageMeta } from '../lib/pageMeta';
+import { repoOwner } from '../lib/urlResolver';
+import { findCategory, getLocalizedProject } from '../lib/i18n/projectLocalizer';
 import type { ProjectDetail } from '../types/project';
 
 interface HeadingItem {
@@ -28,29 +30,26 @@ interface HeadingItem {
 
 export const ProjectDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { language } = useTranslation();
+  const { language, t, site } = useTranslation();
+  const text = t.projectPage;
 
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Sayfa başlığını ve meta açıklamasını dinamik güncelle
   useEffect(() => {
     if (project) {
       const { display_name, description } = getLocalizedProject(project, language);
-      document.title = `${display_name || project.name} | Ömer Abalı`;
-      const metaDesc = document.querySelector('meta[name="description"]');
-      if (metaDesc) {
-        metaDesc.setAttribute('content', description || '');
-      }
+      setPageMeta(`${display_name || project.name} | ${site.name}`, description);
     }
-  }, [project, language]);
+  }, [project, language, site.name]);
 
   useEffect(() => {
     if (!slug) return;
     setLoading(true);
-    setError(null);
+    setError(false);
 
     return showWithFallback(
       fetchProjectPage(slug),
@@ -60,7 +59,7 @@ export const ProjectDetailPage: React.FC = () => {
         setLoading(false);
       },
       () => {
-        setError('Proje detayları ve README yüklenemedi. Lütfen tekrar deneyin.');
+        setError(true);
         setLoading(false);
       }
     );
@@ -95,7 +94,7 @@ export const ProjectDetailPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-5xl px-4 py-20 text-center">
         <Loader2 className="mx-auto h-8 w-8 animate-spin text-accent" />
-        <p className="mt-4 text-sm font-semibold text-ink-2">Proje ve README yükleniyor...</p>
+        <p className="mt-4 text-sm font-semibold text-ink-2">{text.loading}</p>
       </div>
     );
   }
@@ -104,14 +103,14 @@ export const ProjectDetailPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
         <div className="neo-card p-10">
-          <h1 className="font-display text-xl font-bold text-ink">Proje Bulunamadı</h1>
-          <p className="mt-2 text-sm text-ink-2">{error || 'İstediğiniz proje mevcut değil veya kaldırılmış olabilir.'}</p>
+          <h1 className="font-display text-xl font-bold text-ink">{text.notFoundTitle}</h1>
+          <p className="mt-2 text-sm text-ink-2">{error ? text.loadError : text.notFoundDesc}</p>
           <Link
             to="/projects"
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-paper transition-opacity hover:opacity-90"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Tüm Projelere Dön</span>
+            <span>{text.back}</span>
           </Link>
         </div>
       </div>
@@ -120,6 +119,7 @@ export const ProjectDetailPage: React.FC = () => {
 
   // Kartlardakiyle aynı başlık, açıklama ve etiketler
   const localized = getLocalizedProject(project, language);
+  const category = findCategory(project.category, t.categories);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -130,7 +130,7 @@ export const ProjectDetailPage: React.FC = () => {
           className="inline-flex items-center gap-2 rounded-xl border border-rule bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-ink transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Tüm Projelere Dön</span>
+          <span>{text.back}</span>
         </Link>
 
         <button
@@ -139,7 +139,7 @@ export const ProjectDetailPage: React.FC = () => {
           className="inline-flex items-center gap-1.5 rounded-xl border border-rule bg-surface px-3 py-2 text-xs font-medium text-ink-2 hover:border-ink hover:text-ink transition-colors cursor-pointer"
         >
           {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Share2 className="h-4 w-4" />}
-          <span>{copied ? 'Bağlantı Kopyalandı' : 'Paylaş'}</span>
+          <span>{copied ? text.shared : text.share}</span>
         </button>
       </div>
 
@@ -147,9 +147,9 @@ export const ProjectDetailPage: React.FC = () => {
       <div className="neo-card mb-8 p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-2">
-            <span className="inline-block rounded-md border border-rule bg-surface px-2.5 py-1 text-[11px] font-bold tracking-wider text-accent uppercase">
-              {localized.category}
-            </span>
+            {category && (
+              <span className="inline-block rounded-md border border-rule bg-surface px-2.5 py-1 text-[11px] font-bold tracking-wider text-accent uppercase">{category.title}</span>
+            )}
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
               {localized.display_name || project.name}
             </h1>
@@ -168,7 +168,7 @@ export const ProjectDetailPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-paper transition-transform hover:-translate-y-0.5"
               >
                 <GithubIcon className="h-4 w-4" />
-                <span>GitHub Kod</span>
+                <span>{text.code}</span>
               </a>
             )}
             {project.demo_url && (
@@ -178,7 +178,7 @@ export const ProjectDetailPage: React.FC = () => {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-xl border border-rule bg-surface px-4 py-2.5 text-xs font-semibold text-ink hover:border-ink transition-colors"
               >
-                <span>Canlı Demo</span>
+                <span>{text.demo}</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             )}
@@ -202,13 +202,13 @@ export const ProjectDetailPage: React.FC = () => {
             {project.stars > 0 && (
               <span className="flex items-center gap-1">
                 <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                <strong>{project.stars}</strong> Yıldız
+                <strong>{project.stars}</strong> {text.stars}
               </span>
             )}
             {project.forks > 0 && (
               <span className="flex items-center gap-1">
                 <GitFork className="h-3.5 w-3.5" />
-                <strong>{project.forks}</strong> Fork
+                <strong>{project.forks}</strong> {text.forks}
               </span>
             )}
           </div>
@@ -222,13 +222,14 @@ export const ProjectDetailPage: React.FC = () => {
           <div ref={readmeRef} className="neo-card p-6 sm:p-10">
             {project.readme_markdown ? (
               <ReadmeView
+                owner={repoOwner(project.github_url)}
                 repo={project.repo_name || project.slug}
                 md={project.readme_markdown}
               />
             ) : (
               <div className="py-12 text-center text-ink-3">
                 <Code2 className="mx-auto h-10 w-10 opacity-40 mb-3" />
-                <p className="text-sm">Bu proje için henüz bir README dokümantasyonu eklenmemiş.</p>
+                <p className="text-sm">{text.noReadme}</p>
               </div>
             )}
           </div>
@@ -240,7 +241,7 @@ export const ProjectDetailPage: React.FC = () => {
             <div className="sticky top-24 neo-card p-5 space-y-3">
               <div className="flex items-center gap-2 border-b border-rule pb-2 font-display text-xs font-bold text-ink uppercase tracking-wider">
                 <ListTree className="h-4 w-4 text-accent" />
-                <span>İçindekiler</span>
+                <span>{text.contents}</span>
               </div>
               <nav className="max-h-[75vh] overflow-y-auto space-y-1.5 text-xs">
                 {tableOfContents.map((item, idx) => (

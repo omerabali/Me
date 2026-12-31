@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../../types/project';
 import { STATIC_PROJECTS } from '../staticProjects';
-import {
-  CANONICAL_CATEGORIES,
-  getLocalizedCategory,
-  getLocalizedProject,
-  normalizeCategoryKey,
-} from './projectLocalizer';
+import { translations } from './translations';
+import { findCategory, getLocalizedProject } from './projectLocalizer';
 
 /** API'den gelen satır: katalogdan aktarılan ham değerler + admin'de değiştirilen alanlar. */
 function fromApi(
@@ -107,12 +103,27 @@ describe('getLocalizedProject', () => {
   });
 });
 
-describe('categories', () => {
-  it('survive being localized twice in every language', () => {
-    for (const lang of ['tr', 'en', 'de'] as const) {
-      for (const key of CANONICAL_CATEGORIES) {
-        expect(normalizeCategoryKey(getLocalizedCategory(key, lang))).toBe(key);
-      }
-    }
+describe('panelden kaydedilen proje', () => {
+  it('yalnızca paneldeki metni gösterir, boşaltılan alana hazır metin geri gelmez', () => {
+    const me = fromApi('Me', ME, { title_tr: 'Me', title_en: null, description_tr: null, description_en: null, own_texts: true, features_tr: ['bir'] });
+    const tr = getLocalizedProject(me, 'tr');
+    expect(tr).toMatchObject({ display_name: 'Me', description: null, features: ['bir'], tech_stack: ME.tags });
+    expect(getLocalizedProject(me, 'en')).toMatchObject({ display_name: 'Me', features: ['bir'] });
+  });
+});
+
+describe('findCategory', () => {
+  const { categories } = translations.tr;
+  it('panelde ve eski kayıtlarda yazan değerleri tanır', () => {
+    for (const c of categories) expect(findCategory(c.id, categories)).toBe(c);
+    expect(findCategory('Yapay Zeka', categories)?.id).toBe('ai-ml');
+    expect(findCategory('Web / Bulut', categories)?.id).toBe('web-cloud');
+    expect(findCategory(null, categories)?.id).toBe('software-algo');
+  });
+  it('panelden eklenen kategoriyi bulur, silineni göstermez', () => {
+    const own = { id: 'ozel-1', title: 'Oyun' };
+    expect(findCategory('ozel-1', [...categories, own])).toBe(own);
+    expect(findCategory('ozel-1', categories)).toBeUndefined();
+    expect(findCategory('mobile', categories.filter((c) => c.id !== 'mobile'))).toBeUndefined();
   });
 });

@@ -44,6 +44,12 @@ export interface HomeWhyWorkItem {
   desc: string;
 }
 
+export interface ProjectCategory {
+  /** Projelerin kategori alanında yazan anahtar */
+  id: string;
+  title: string;
+}
+
 export interface Translations {
   nav: {
     home: string;
@@ -104,6 +110,7 @@ export interface Translations {
     ctaButton: string;
     liveProduction: string;
     architectureReadme: string;
+    readmeMissing: string;
     liveDemo: string;
   };
   about: {
@@ -119,6 +126,7 @@ export interface Translations {
     educationItems: EducationItem[];
     certificatesTitle: string;
     viewCertificate: string;
+    verifiedBadge: string;
     certificateItems: CertificateItem[];
   };
   experience: {
@@ -167,7 +175,38 @@ export interface Translations {
     successDesc: string;
     saveFailed: string;
     sendAnother: string;
+    mailSubject: string;
   };
+  seo: {
+    title: string;
+    description: string;
+  };
+  projectPage: {
+    back: string;
+    share: string;
+    shared: string;
+    code: string;
+    demo: string;
+    stars: string;
+    forks: string;
+    contents: string;
+    loading: string;
+    noReadme: string;
+    imageError: string;
+    diagramError: string;
+    copyCode: string;
+    codeCopied: string;
+    notFoundTitle: string;
+    notFoundDesc: string;
+    loadError: string;
+  };
+  notFound: {
+    eyebrow: string;
+    title: string;
+    desc: string;
+    back: string;
+  };
+  categories: ProjectCategory[];
   pageError: {
     title: string;
     desc: string;
@@ -311,6 +350,7 @@ export const translations: Record<Language, Translations> = {
       ctaButton: 'İletişime Geç',
       liveProduction: 'CANLI PRODUCTION',
       architectureReadme: 'Mimari & README',
+      readmeMissing: 'README henüz yayınlanmadı',
       liveDemo: 'Canlı Demo',
     },
     about: {
@@ -406,6 +446,7 @@ export const translations: Record<Language, Translations> = {
       ],
       certificatesTitle: 'Sertifikalar & Eğitimler',
       viewCertificate: 'Belgeyi Görüntüle',
+      verifiedBadge: 'Doğrulanmış Eğitim',
       certificateItems: [
         {
           title: 'Makine Öğrenmesi Bootcamp',
@@ -561,7 +602,43 @@ export const translations: Record<Language, Translations> = {
       saveFailed:
         'Mesajınız kaydedilemedi. E-posta uygulamanızda açılan taslağı gönderebilir, yukarıdaki adrese yazabilir veya biraz sonra tekrar deneyebilirsiniz.',
       sendAnother: 'Yeni Mesaj Gönder',
+      mailSubject: 'Portfolyo iletişim',
     },
+    seo: {
+      title: 'Ömer Abalı',
+      description: 'Ömer Abalı — Full-Stack Developer & AI Engineer. Yapay zeka, bilgisayarlı görü ve asenkron mikroservis mimarilerini ölçeklenebilir ürünlere dönüştürüyorum.',
+    },
+    projectPage: {
+      back: 'Tüm Projelere Dön',
+      share: 'Paylaş',
+      shared: 'Bağlantı Kopyalandı',
+      code: 'GitHub Kod',
+      demo: 'Canlı Demo',
+      stars: 'Yıldız',
+      forks: 'Fork',
+      contents: 'İçindekiler',
+      loading: 'Proje ve README yükleniyor...',
+      noReadme: 'Bu proje için henüz bir README dokümantasyonu eklenmemiş.',
+      imageError: 'Görsel yüklenemedi',
+      diagramError: 'Diyagram çizilemedi, ham kaynak',
+      copyCode: 'Kopyala',
+      codeCopied: 'Kopyalandı!',
+      notFoundTitle: 'Proje Bulunamadı',
+      notFoundDesc: 'İstediğiniz proje mevcut değil veya kaldırılmış olabilir.',
+      loadError: 'Proje detayları ve README yüklenemedi. Lütfen tekrar deneyin.',
+    },
+    notFound: {
+      eyebrow: 'Hata 404',
+      title: 'Bu sayfa mevcut değil.',
+      desc: 'Aradığınız içerik taşınmış ya da hiç var olmamış olabilir.',
+      back: 'Ana sayfaya dön',
+    },
+    categories: [
+      { id: 'ai-ml', title: 'AI / Makine Öğrenmesi' },
+      { id: 'web-cloud', title: 'Web & Bulut' },
+      { id: 'mobile', title: 'Mobil Uygulamalar' },
+      { id: 'software-algo', title: 'Yazılım & Algoritmalar' },
+    ],
     pageError: {
       title: 'Sayfa yüklenemedi',
       desc: 'Bağlantınızı kontrol edip yeniden deneyin.',
@@ -705,6 +782,7 @@ export const translations: Record<Language, Translations> = {
       ctaButton: 'Get in Touch',
       liveProduction: 'LIVE PRODUCTION',
       architectureReadme: 'Architecture & README',
+      readmeMissing: 'README not published yet',
       liveDemo: 'Live Demo',
     },
     about: {
@@ -800,6 +878,7 @@ export const translations: Record<Language, Translations> = {
       ],
       certificatesTitle: 'Certificates & Trainings',
       viewCertificate: 'View Certificate',
+      verifiedBadge: 'Verified Training',
       certificateItems: [
         {
           title: 'Machine Learning Bootcamp',
@@ -955,7 +1034,43 @@ export const translations: Record<Language, Translations> = {
       saveFailed:
         'Your message could not be saved. You can send the draft opened in your email app, write to the address above, or try again in a moment.',
       sendAnother: 'Send Another Message',
+      mailSubject: 'Portfolio Contact',
     },
+    seo: {
+      title: 'Ömer Abalı',
+      description: 'Ömer Abalı — Full-Stack Developer & AI Engineer. I turn AI, computer vision and asynchronous microservice architectures into scalable products.',
+    },
+    projectPage: {
+      back: 'Back to all projects',
+      share: 'Share',
+      shared: 'Link copied',
+      code: 'GitHub Code',
+      demo: 'Live Demo',
+      stars: 'Stars',
+      forks: 'Forks',
+      contents: 'Contents',
+      loading: 'Loading project and README...',
+      noReadme: 'No README has been added for this project yet.',
+      imageError: 'Image could not be loaded',
+      diagramError: 'The diagram could not be drawn, showing its source',
+      copyCode: 'Copy',
+      codeCopied: 'Copied!',
+      notFoundTitle: 'Project not found',
+      notFoundDesc: 'The project does not exist or may have been removed.',
+      loadError: 'The project details and README could not be loaded. Please try again.',
+    },
+    notFound: {
+      eyebrow: 'Error 404',
+      title: 'This page does not exist.',
+      desc: 'The content may have moved or never existed.',
+      back: 'Back to home',
+    },
+    categories: [
+      { id: 'ai-ml', title: 'AI & Machine Learning' },
+      { id: 'web-cloud', title: 'Web & Cloud' },
+      { id: 'mobile', title: 'Mobile Applications' },
+      { id: 'software-algo', title: 'Software & Systems' },
+    ],
     pageError: {
       title: 'This page could not be loaded',
       desc: 'Please check your connection and try again.',
@@ -1099,6 +1214,7 @@ export const translations: Record<Language, Translations> = {
       ctaButton: 'Kontakt aufnehmen',
       liveProduction: 'PRODUKTION LIVE',
       architectureReadme: 'Architektur & README',
+      readmeMissing: 'README noch nicht veröffentlicht',
       liveDemo: 'Live-Demo',
     },
     about: {
@@ -1194,6 +1310,7 @@ export const translations: Record<Language, Translations> = {
       ],
       certificatesTitle: 'Zertifikate & Weiterbildungen',
       viewCertificate: 'Zertifikat ansehen',
+      verifiedBadge: 'Verifizierter Nachweis',
       certificateItems: [
         {
           title: 'Machine Learning Bootcamp',
@@ -1349,7 +1466,43 @@ export const translations: Record<Language, Translations> = {
       saveFailed:
         'Ihre Nachricht konnte nicht gespeichert werden. Sie können den Entwurf in Ihrer E-Mail-App senden, an die obige Adresse schreiben oder es gleich noch einmal versuchen.',
       sendAnother: 'Weitere Nachricht senden',
+      mailSubject: 'Portfolio Contact',
     },
+    seo: {
+      title: 'Ömer Abalı',
+      description: 'Ömer Abalı — Full-Stack Developer & AI Engineer. Ich verwandle KI, Computer Vision und asynchrone Microservice-Architekturen in skalierbare Produkte.',
+    },
+    projectPage: {
+      back: 'Zurück zu allen Projekten',
+      share: 'Teilen',
+      shared: 'Link kopiert',
+      code: 'GitHub-Code',
+      demo: 'Live-Demo',
+      stars: 'Sterne',
+      forks: 'Forks',
+      contents: 'Inhalt',
+      loading: 'Projekt und README werden geladen...',
+      noReadme: 'Für dieses Projekt gibt es noch keine README.',
+      imageError: 'Bild konnte nicht geladen werden',
+      diagramError: 'Diagramm konnte nicht gezeichnet werden, Quelltext',
+      copyCode: 'Kopieren',
+      codeCopied: 'Kopiert!',
+      notFoundTitle: 'Projekt nicht gefunden',
+      notFoundDesc: 'Das Projekt existiert nicht oder wurde entfernt.',
+      loadError: 'Projektdetails und README konnten nicht geladen werden. Bitte erneut versuchen.',
+    },
+    notFound: {
+      eyebrow: 'Fehler 404',
+      title: 'Diese Seite existiert nicht.',
+      desc: 'Der Inhalt wurde verschoben oder hat nie existiert.',
+      back: 'Zur Startseite',
+    },
+    categories: [
+      { id: 'ai-ml', title: 'KI & Maschinelles Lernen' },
+      { id: 'web-cloud', title: 'Web & Cloud' },
+      { id: 'mobile', title: 'Mobile Anwendungen' },
+      { id: 'software-algo', title: 'Software & Systeme' },
+    ],
     pageError: {
       title: 'Die Seite konnte nicht geladen werden',
       desc: 'Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',

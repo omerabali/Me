@@ -29,7 +29,7 @@ function readSavedContent(): ContentDocs {
 }
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<Language>(() => {
+  const [chosen, setLanguageState] = useState<Language>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved === 'tr' || saved === 'en' || saved === 'de') {
@@ -75,6 +75,12 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // Ignore localStorage errors
     }
   };
+
+  // Panelden kapatılan dili seçmiş ziyaretçi Türkçe görür
+  const language = useMemo<Language>(() => {
+    const { site } = buildSite(docs, 'tr');
+    return (chosen === 'en' && site.showEnglish === 'off') || (chosen === 'de' && site.showGerman === 'off') ? 'tr' : chosen;
+  }, [docs, chosen]);
 
   useEffect(() => {
     document.documentElement.lang = language;
