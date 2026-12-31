@@ -309,6 +309,8 @@ export interface GitHubSyncResult {
   linked?: string[];
   /** Sitedeki canlı linki açılmayanlar */
   dead_links?: string[];
+  /** GitHub sunucuya yanıt vermediyse kullanılan, gece hazırlanmış listenin zamanı */
+  list_time?: string;
 }
 
 export interface DemoCandidate {

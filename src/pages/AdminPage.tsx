@@ -80,7 +80,8 @@ function slugify(text: string): string {
 }
 
 function describeSync(last: GitHubSyncResult): string {
-  const when = new Date(last.finished_at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+  const format = (iso: string) => new Date(iso).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+  const when = format(last.finished_at);
   if (!last.ok) return `${when} · Eşitlenemedi: ${last.error} Sitedeki projeler olduğu gibi duruyor, yarım saat sonra yeniden denenecek.`;
   const parts = (
     [
@@ -95,7 +96,16 @@ function describeSync(last: GitHubSyncResult): string {
   )
     .filter(([, names]) => names?.length)
     .map(([label, names]) => `${label}: ${names!.join(', ')}`);
-  return `${when} · ${parts.length ? parts.join(' · ') : 'Değişiklik yoktu'}`;
+  if (!parts.length) parts.push('Değişiklik yoktu');
+  if (last.list_time) {
+    const stale = Date.now() - Date.parse(last.list_time) > 2 * 24 * 60 * 60 * 1000;
+    // GitHub, 60 gün hiç commit atılmayan repoda zamanlanmış işleri durdurur
+    parts.push(
+      `GitHub listesi ${format(last.list_time)} tarihli, ` +
+        (stale ? 'yenilenmiyor: Me reposunun Actions sayfasında “Deploy to GitHub Pages” işini yeniden aç' : 'sonrasında yaptıkların bu gece gelir'),
+    );
+  }
+  return `${when} · ${parts.join(' · ')}`;
 }
 
 export const AdminPage: React.FC = () => {

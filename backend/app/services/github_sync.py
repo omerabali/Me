@@ -1,10 +1,12 @@
 """
 GitHub -> veritabanı eşitlemesi (günde bir kez).
 
-- Tetikleme: gün değişince siteye gelen ilk proje isteği. Ziyaretçi yoksa .github/workflows/github-sync.yml aynı isteği atar.
-- GITHUB_TOKEN varsa liste de README'ler de onunla alınır (saatte 5000 istek). Render'da gereklidir: sunucunun IP'si başka
-  sitelerle ortak, anahtarsız sınır (IP başına saatte 60) orada çoğu zaman dolu.
-- Anahtar yoksa README'ler API sınırına sayılmayan raw.githubusercontent.com'dan alınır.
+- Tetikleme: gün değişince siteye gelen ilk proje isteği. Ziyaretçi yoksa .github/workflows/deploy.yml aynı isteği atar.
+- Render'ın IP'si başka sitelerle ortak, GitHub'ın anahtarsız sınırı (IP başına saatte 60 istek) orada çoğu zaman dolu.
+  İstek geri çevrilirse deploy.yml'in her gece GitHub Pages'e koyduğu liste (LIST_URL) kullanılır; anahtar gerekmez.
+- Listeden okunan bilgi son eşitlemede görülenden eskiyse hiçbir şey değişmez.
+- GITHUB_TOKEN tanımlanırsa liste de README'ler de doğrudan GitHub'dan alınır (saatte 5000 istek). Tanımlı değilse README'ler
+  API sınırına sayılmayan raw.githubusercontent.com'dan gelir.
 - README alınamazsa sitedeki olduğu gibi kalır, sonraki eşitlemede yeniden denenir. Üzerine asla boş yazılmaz.
 - Mevcut projenin başlığına, açıklamasına, etiketlerine, sırasına ve yayın durumuna dokunulmaz. Eşitlemenin kendi eklediği
   projelerde README değişince kart da yenilenir; panelde değiştirilmiş alan ve panelden kaydedilmiş proje hariç.
@@ -16,6 +18,7 @@ GitHub -> veritabanı eşitlemesi (günde bir kez).
 - Otomatik eşitleme ve yeni repoların yayın durumu panelden ayarlanır (content.GITHUB_KEY).
 """
 import asyncio
+import base64
 import hashlib
 import logging
 from datetime import datetime, time, timedelta, timezone
@@ -36,9 +39,13 @@ logger = logging.getLogger(__name__)
 
 API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
+# .github/scripts/github-list.mjs'nin yazdığı dosya
+LIST_URL = "https://{owner}.github.io/Me/github.json"
 STATE_KEY = "github_sync"
 LEASE = timedelta(minutes=10)
 RETRY_AFTER = timedelta(minutes=30)
+# Liste günde bir yenilenir; GitHub'ın zamanlayıcısı birkaç dakika oynadığı için bir saat erken bakılır
+LIST_LASTS = timedelta(hours=23)
 # Bir seferde bundan fazla repo ortadan kaybolursa GitHub'ın yanıtına güvenilmez, hiçbiri gizlenmez
 MAX_VANISHED = 5
 # Eşitlemenin eklediği projede README'den gelen alanlar
@@ -109,11 +116,6 @@ def _token() -> Optional[str]:
     return token if token and token != _rejected_token else None
 
 
-def _limit_text() -> str:
-    """İstek sınırı dolduğunda panelde görünen açıklama."""
-    return "GitHub istek sınırı doldu." if _token() else "GitHub istek sınırı doldu. Render'a geçerli bir GITHUB_TOKEN eklenince düzelir."
-
-
 async def _api(client: httpx.AsyncClient, path: str, accept: str = "application/vnd.github+json", **params) -> httpx.Response:
     global _rejected_token
     headers = {"Accept": accept}
@@ -145,8 +147,45 @@ async def _fetch_repos(client: httpx.AsyncClient, owner: str) -> List[Dict[str, 
     return repos
 
 
-async def _fetch_readme(client: httpx.AsyncClient, owner: str, repo: str) -> Tuple[bool, Optional[str]]:
+async def _fetch_list(client: httpx.AsyncClient, owner: str) -> Optional[Dict[str, Any]]:
+    """Gece hazırlanan liste: taken_at ve repos (GitHub'daki alanlara ek olarak languages ve readme). Okunamazsa None."""
+    try:
+        res = await _get(client, LIST_URL.format(owner=owner.lower()))
+        res.raise_for_status()
+        data = res.json()
+        if data["owner"].lower() != owner.lower() or not data["repos"]:
+            return None
+        return {"repos": data["repos"], "taken_at": datetime.fromisoformat(data["taken_at"].replace("Z", "+00:00"))}
+    except (httpx.HTTPError, ValueError, KeyError) as e:
+        logger.warning("Hazır GitHub listesi okunamadı: %r", e)
+        return None
+
+
+async def _load_repos(client: httpx.AsyncClient, owner: str) -> Tuple[List[Dict[str, Any]], datetime, bool]:
+    """(repolar, hangi ana ait oldukları, hazır listeden mi geldikleri)"""
+    now = _now()
+    try:
+        return await _fetch_repos(client, owner), now, False
+    except httpx.HTTPError:
+        listed = await _fetch_list(client, owner)
+        if listed is None:
+            raise
+        return listed["repos"], listed["taken_at"], True
+
+
+async def _listed_repo(client: httpx.AsyncClient, owner: str, name: str) -> Optional[Dict[str, Any]]:
+    listed = await _fetch_list(client, owner)
+    return next((r for r in listed["repos"] if r["name"].lower() == name.lower()), None) if listed else None
+
+
+async def _fetch_readme(client: httpx.AsyncClient, owner: str, info: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
     """(alındı_mı, metin). Repoda README yoksa (True, None), ağ veya sınır hatasında (False, None)."""
+    if "readme" in info:  # hazır listeden
+        text = decode_readme(base64.b64decode(info["readme"] or ""))
+        return True, text if text.strip() else None
+
+    repo = info["name"]
+
     async def ask_api() -> httpx.Response:
         # Adı readme.md, README.rst, docs/README.md... olsa da bulur
         return await _api(client, f"/repos/{owner}/{repo}/readme", accept="application/vnd.github.raw+json")
@@ -170,6 +209,8 @@ async def _fetch_readme(client: httpx.AsyncClient, owner: str, repo: str) -> Tup
 
 
 async def _fetch_languages(client: httpx.AsyncClient, owner: str, repo: Dict[str, Any]) -> List[str]:
+    if "languages" in repo:  # hazır listeden
+        return repo["languages"]
     try:
         res = await _api(client, f"/repos/{owner}/{repo['name']}/languages")
         if res.status_code == 200:
@@ -367,6 +408,20 @@ def _apply_demo(row: ProjectDB, auto: Optional[str], candidates: List[str], stat
     return found
 
 
+def _next_list(taken_at: datetime) -> datetime:
+    return max(taken_at + LIST_LASTS, _now() + RETRY_AFTER)
+
+
+async def _nothing_new(state: Dict[str, Any], taken_at: datetime) -> Dict[str, Any]:
+    """Hazır liste son eşitlemeden sonra yenilenmemiş: hiçbir projeye dokunmadan sonraki listeyi bekler."""
+    result = {"finished_at": _now().isoformat(), "ok": True, "list_time": taken_at.isoformat()}
+    last = state.get("last") or {}
+    async with AsyncSessionLocal() as db:
+        # Panelde son eşitlemenin özeti (eklenenler, güncellenenler) görünmeye devam eder
+        await _finish(db, {**state, "last": last if last.get("ok") else result}, _next_list(taken_at))
+    return result
+
+
 async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTransport] = None) -> Dict[str, Any]:
     entries: Dict[str, Dict[str, Any]] = dict(state.get("repos") or {})
 
@@ -377,7 +432,9 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
 
     # Ağ işi bitene kadar veritabanına yazılmaz
     async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, transport=transport, headers={"User-Agent": "portfolio-sync"}) as client:
-        repos = await _fetch_repos(client, owner)
+        repos, taken_at, listed = await _load_repos(client, owner)
+        if listed and state.get("seen_at") and taken_at <= datetime.fromisoformat(state["seen_at"]):
+            return await _nothing_new(state, taken_at)
         if entries and not any(str(r["id"]) in entries for r in repos):
             # Adres yanlış yazılmışsa başkasının repoları siteye dolmasın; hesabın adı değişince repo numaraları aynı kalır
             raise WrongAccount(f"{owner} hesabında sitedeki projelerin hiçbiri yok. İletişim bölümündeki GitHub adresini düzelt.")
@@ -389,7 +446,7 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
             needed = _needs_readme(repo, entry, row, manual)
             is_auto = (entry is None and row is None) or bool(entry and entry.get("auto_card"))
             async with limit:
-                readme = await _fetch_readme(client, owner, repo["name"]) if needed else None
+                readme = await _fetch_readme(client, owner, repo) if needed else None
                 languages = await _fetch_languages(client, owner, repo) if needed and is_auto else []
             return readme, languages
 
@@ -540,8 +597,11 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
             "linked": linked,
             "dead_links": sorted(r.repo_name for r in rows if r.is_published and r.demo_url and statuses.get(r.demo_url) == "dead"),
         }
+        if listed:
+            result["list_time"] = taken_at.isoformat()
+        next_due = now + RETRY_AFTER if failed else _next_list(taken_at) if listed else _next_midnight(now)
         # Aynı işlemde kaydedilir: projeler yazılıp durum yazılmadan kalmaz
-        await _finish(db, {"repos": entries, "last": result}, now + RETRY_AFTER if failed else _next_midnight(now))
+        await _finish(db, {"repos": entries, "seen_at": taken_at.isoformat(), "last": result}, next_due)
     logger.warning("GitHub eşitlemesi bitti: %s", {k: v for k, v in result.items() if v})
     return result
 
@@ -558,7 +618,7 @@ async def sync_now(force: bool = False, transport: Optional[httpx.AsyncBaseTrans
     except Exception as e:
         logger.exception("GitHub eşitlemesi başarısız; sitedeki projeler olduğu gibi kaldı.")
         limited = isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (403, 429)
-        reason = str(e) if isinstance(e, WrongAccount) else _limit_text() if limited else "GitHub'a ulaşılamadı veya beklenmeyen bir hata oluştu."
+        reason = str(e) if isinstance(e, WrongAccount) else "GitHub istek sınırı doldu, gece hazırlanan liste de okunamadı." if limited else "GitHub'a ulaşılamadı veya beklenmeyen bir hata oluştu."
         result = {"finished_at": _now().isoformat(), "ok": False, "error": reason}
         async with AsyncSessionLocal() as db:
             await _finish(db, {**state, "last": result}, _now() + RETRY_AFTER)
@@ -573,7 +633,10 @@ async def _owner() -> str:
 async def pull_readme(row: ProjectDB, transport: Optional[httpx.AsyncBaseTransport] = None) -> Optional[str]:
     """Tek projenin README'sini GitHub'dan getirir. Alınamazsa RuntimeError, repoda README yoksa None."""
     async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, transport=transport, headers={"User-Agent": "portfolio-sync"}) as client:
-        ok, readme = await _fetch_readme(client, await _owner(), row.repo_name)
+        owner = await _owner()
+        ok, readme = await _fetch_readme(client, owner, {"name": row.repo_name})
+        if not ok and (listed := await _listed_repo(client, owner, row.repo_name)):
+            ok, readme = await _fetch_readme(client, owner, listed)
     if not ok:
         raise RuntimeError("README alınamadı")
     return readme
@@ -589,10 +652,10 @@ async def read_repo(name: str, transport: Optional[httpx.AsyncBaseTransport] = N
             raise RuntimeError("GitHub'a ulaşılamadı.") from e
         if res.status_code == 404:
             return None
-        if res.status_code != 200:
-            raise RuntimeError(_limit_text() if res.status_code in (403, 429) else "GitHub yanıt vermedi.")
-        repo = res.json()
-        (_, readme), languages = await asyncio.gather(_fetch_readme(client, owner, repo["name"]), _fetch_languages(client, owner, repo))
+        repo = res.json() if res.status_code == 200 else await _listed_repo(client, owner, name)
+        if repo is None:
+            raise RuntimeError("GitHub şu an sunucuya yanıt vermiyor, bu repo gece hazırlanan listede de yok. Bugün açtıysan yarın bulunur; beklemeden eklemek için README'sini yapıştır.")
+        (_, readme), languages = await asyncio.gather(_fetch_readme(client, owner, repo), _fetch_languages(client, owner, repo))
         card = card_from_readme(repo, readme, languages)
         statuses = await live_links.check_all(card["demo_candidates"], client, resolve=transport is None)
     return {

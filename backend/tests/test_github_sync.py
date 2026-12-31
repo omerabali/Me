@@ -3,6 +3,7 @@ GitHub eşitlemesinin testleri: sahte GitHub + geçici SQLite. Ağa ve gerçek v
 Çalıştırma: pip install pytest aiosqlite && python -m pytest backend/tests
 """
 import asyncio
+import base64
 import os
 import sys
 import tempfile
@@ -41,6 +42,7 @@ class FakeGitHub:
         self.list_status = 200
         self.bad_token = False
         self.sites = {}  # canlı adres -> durum kodu, yönlendirme adresi ya da hata
+        self.prepared = None  # deploy.yml'in gece yayınladığı liste
 
     def add(self, name, readme="", pushed="2026-01-01T00:00:00Z", **extra):
         n = len(self.repos) + 1
@@ -51,6 +53,13 @@ class FakeGitHub:
         })
         if readme:
             self.readmes[name] = readme if isinstance(readme, bytes) else readme.encode()
+
+    def prepare_list(self, taken_at, owner="someone"):
+        """.github/scripts/github-list.mjs'nin o an yazacağı dosya"""
+        def readme(name):
+            return base64.b64encode(self.readmes[name]).decode() if name in self.readmes else None
+        repos = [{**r, "languages": ["Python", "HTML"], "readme": readme(r["name"])} for r in self.repos]
+        self.prepared = {"taken_at": taken_at, "owner": owner, "repos": repos}
 
     def __call__(self, req):
         self.calls.append(str(req.url))
@@ -79,6 +88,8 @@ class FakeGitHub:
                 return httpx.Response(self.list_status)
             repo = next((r for r in self.repos if r["name"] == parts[2]), None)
             return httpx.Response(200, json=repo) if repo else httpx.Response(404)
+        if str(req.url) == "https://someone.github.io/Me/github.json":
+            return httpx.Response(200, json=self.prepared) if self.prepared else httpx.Response(404)
         if req.url.host not in ("api.github.com", "raw.githubusercontent.com"):
             assert "authorization" not in req.headers  # anahtar başka siteye gitmez
             answer = self.sites.get(str(req.url).rstrip("/"))
@@ -197,7 +208,7 @@ def test_github_down_changes_nothing(world, status, monkeypatch):
     seed(readme_markdown="# elde")
     world.list_status = status
     r = sync(world)
-    assert r["ok"] is False and ("sınırı" in r["error"]) == ("GITHUB_TOKEN" in r["error"]) == (status == 403)
+    assert r["ok"] is False and ("sınırı" in r["error"]) == (status == 403)
     assert db()["Eski"].is_published and db()["Eski"].readme_markdown == "# elde"
     world.list_status = 200
     world.add("Eski", "# yeni")
@@ -347,8 +358,6 @@ def test_expired_token_falls_back_to_anonymous(world):
     world.bad_token, settings.GITHUB_TOKEN = True, "expired"
     assert sync(world)["added"] == ["A"]
     assert sum(u.endswith("/languages") for u in world.calls) == 1  # reddedilen anahtar yeniden gönderilmez
-    world.list_status = 403
-    assert "geçerli bir GITHUB_TOKEN" in sync(world)["error"]
 
 
 def test_with_a_token_readmes_come_from_the_api(world):
@@ -365,8 +374,88 @@ def test_with_a_token_readmes_come_from_the_api(world):
     world.repos[1]["pushed_at"] = "2026-02-01T00:00:00Z"
     r = sync(world)
     assert (r["updated"], r["failed"]) == (["A"], ["Yok"]) and db()["A"].readme_markdown == "# a2"
+
+
+def test_prepared_list_is_used_when_github_refuses_the_server(world):
+    seed(readme_markdown="# eski")
+    world.add("Eski", "# yeni")
+    world.add("Otel", FIRST + "\n[Canlı Demo](https://otel.vercel.app)")
+    world.add("Notlar")
+    world.sites = {"https://otel.vercel.app": 200}
     world.list_status = 403
-    assert sync(world)["error"] == "GitHub istek sınırı doldu."
+    assert "okunamadı" in sync(world)["error"] and list(db()) == ["Eski"]  # liste daha yok
+    world.prepare_list("2026-12-31T00:19:05.123Z")
+    world.calls.clear()
+    r = sync(world)
+    assert (r["ok"], r["added"], r["updated"], r["failed"]) == (True, ["Otel", "Notlar"], ["Eski"], [])
+    assert r["list_time"] == "2026-12-31T00:19:05.123000+00:00"
+    p = db()
+    assert (p["Otel"].title_tr, p["Otel"].demo_url, p["Notlar"].readme_markdown) == ("Otel Botu", "https://otel.vercel.app", None)
+    assert p["Eski"].readme_markdown == "# yeni" and read_extras(p["Otel"].id)["features_tr"] == ["E-posta okuma", "Taslak yazma"]
+    assert [u.split("?")[0] for u in world.calls if "github" in u] == ["https://api.github.com/users/someone/repos", "https://someone.github.io/Me/github.json"]
+
+
+def test_older_list_never_undoes_what_was_seen_live(world):
+    world.add("A", "# bir")
+    world.prepare_list((gs._now() - timedelta(hours=1)).isoformat())
+    world.readmes["A"], world.repos[0]["pushed_at"] = b"# iki", "2026-02-01T00:00:00Z"
+    world.add("B", "# b")
+    live = sync(world)
+    assert live["added"] == ["A", "B"] and "list_time" not in live
+    world.list_status = 403
+    r = sync(world)  # panelden "Şimdi eşitle"
+    assert r["ok"] and "added" not in r and "list_time" in r
+    p = db()
+    assert p["A"].readme_markdown == "# iki" and p["B"].is_published
+
+    async def last():
+        out = await gs.last_result()
+        await engine.dispose()
+        return out
+    assert asyncio.run(last()) == live
+    world.repos.pop()
+    world.prepare_list((gs._now() + timedelta(minutes=1)).isoformat())
+    assert sync(world)["hidden"] == ["B"]
+
+
+def test_list_is_read_once_a_day(world, monkeypatch):
+    world.add("A", "# a")
+    world.list_status = 403
+    world.prepare_list("2026-12-31T00:19:00Z")
+    now = datetime(2026, 12, 31, 0, 21, tzinfo=timezone.utc)
+    monkeypatch.setattr(gs, "_now", lambda: now)
+    assert sync(world, force=False)["added"] == ["A"]
+    now += timedelta(hours=22)
+    assert sync(world, force=False) is None
+    now += timedelta(hours=1, minutes=40)  # 00:01, yeni liste daha hazır değil
+    assert "added" not in sync(world, force=False)
+    assert sync(world, force=False) is None
+    world.add("B", "# b")
+    world.prepare_list("2027-01-01T00:20:00Z")
+    now += timedelta(minutes=31)
+    assert sync(world, force=False)["added"] == ["B"]
+
+
+def test_panel_buttons_read_the_prepared_list_too(world):
+    world.add("Otel", FIRST)
+    world.prepare_list("2026-12-31T00:19:00Z")
+    world.list_status, world.broken = 403, {"Otel"}
+
+    def run(call):
+        async def go():
+            try:
+                return await call(httpx.MockTransport(world))
+            finally:
+                await engine.dispose()
+        return asyncio.run(go())
+    card = run(lambda t: gs.read_repo("otel", t))
+    assert (card["repo_name"], card["title_tr"], card["readme_markdown"]) == ("Otel", "Otel Botu", FIRST)
+    assert run(lambda t: gs.pull_readme(ProjectDB(repo_name="Otel"), t)) == FIRST
+    with pytest.raises(RuntimeError, match="README'sini yapıştır"):
+        run(lambda t: gs.read_repo("bugun-acilan", t))
+    world.prepare_list("2026-12-31T00:19:00Z", owner="baskasi")  # başka hesabın listesi okunmaz
+    with pytest.raises(RuntimeError):
+        run(lambda t: gs.read_repo("Otel", t))
 
 
 def test_readme_encodings():

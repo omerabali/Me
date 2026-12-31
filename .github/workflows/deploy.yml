@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: ['main']
+  schedule:
+    - cron: '17 0 * * *' # her gün 03:17 (Türkiye): sitedeki projeler GitHub'dan yenilenir
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,12 @@ jobs:
           VITE_API_BASE_URL: https://me-vkjy.onrender.com
         run: npm run build
 
+      # Hesaptaki repoların listesi ve README'leri. Anahtar gerekmez, github.token'ı her çalışmada GitHub verir.
+      - name: Save the GitHub project list
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/github-list.mjs dist/github.json
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
@@ -54,3 +62,16 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # Uykudaki Render sunucusunu uyandırır; sunucu zamanı geldiyse projeleri eşitler (backend/app/services/github_sync.py)
+  sync:
+    runs-on: ubuntu-latest
+    needs: deploy
+    permissions: {}
+    timeout-minutes: 10
+    steps:
+      - name: Ask the API for the project list
+        run: >-
+          curl --fail --silent --show-error --output /dev/null
+          --max-time 120 --retry 4 --retry-delay 20 --retry-all-errors
+          https://me-vkjy.onrender.com/api/projects
