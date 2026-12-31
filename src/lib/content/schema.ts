@@ -67,7 +67,6 @@ export const SECTIONS: Section[] = [
       toggle('site.showExperience', 'Deneyim sayfası'),
       toggle('site.showContactForm', 'İletişim: mesaj formu'),
       toggle('site.showEnglish', 'İngilizce'),
-      toggle('site.showGerman', 'Almanca'),
     ],
   },
   {
@@ -87,7 +86,6 @@ export const SECTIONS: Section[] = [
       text('t.home.viewAllRepos', 'Tüm projeler bağlantısı'),
       text('t.featured.architectureReadme', 'Öne çıkan proje: README düğmesi'),
       text('t.featured.liveDemo', 'Öne çıkan proje: canlı site düğmesi'),
-      text('t.featured.liveProduction', 'Öne çıkan proje: canlı rozeti'),
       text('t.featured.readmeMissing', 'Öne çıkan proje: README yoksa'),
       text('t.home.sendMessage', 'Sondaki mesaj düğmesi'),
       text('t.home.copied', 'E-posta kopyalanınca'),
@@ -106,7 +104,7 @@ export const SECTIONS: Section[] = [
       fields: [
         { path: 'project', label: 'Proje', kind: 'project', shared: true },
         { path: 'image', label: 'Görsel', kind: 'image', shared: true, hint: 'Boşsa projenin kendi görseli kullanılır' },
-        lines('highlights', 'Maddeler', { hint: 'Her satıra bir tane, ilk üçü görünür. Boşsa hazır maddeler kullanılır' }),
+        lines('highlights', 'Maddeler', { hint: 'Her satıra bir tane, ilk üçü kartta görünür. Boşsa projeye panelden yazdığın maddeler çıkar' }),
       ],
     },
   },

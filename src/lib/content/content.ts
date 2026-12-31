@@ -186,7 +186,8 @@ export function pickFeatured(projects: Project[], featured: FeaturedItem[] | nul
     out.push({
       ...project,
       image_url: item.image || project.image_url,
-      features: item.highlights.length ? item.highlights : project.features,
+      // Kartta yalnızca panelden yazılmış maddeler görünür, koddaki hazır maddeler değil
+      features: item.highlights.length ? item.highlights : project.own_texts ? project.features : [],
     });
   }
   return out;

@@ -2,6 +2,8 @@
 @plugin "@tailwindcss/typography";
 /* Fenced code blokları her zaman koyu kabukta; token renkleri github-dark */
 @import "highlight.js/styles/github-dark.css";
+/* dark: sınıfları cihazın ayarına değil, sitedeki düğmeye uyar */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
    DESIGN TOKENS & PALETTES
@@ -10,24 +12,26 @@
 
 :root {
   /* --- Aydınlık Mod Renkleri ------------------------------------------ */
-  --color-paper: #f8fafc;
-  --color-paper-sunk: #f1f5f9;
-  --color-surface: #ffffff;
-  --color-surface-card: #ffffff;
-  --color-surface-hover: #f8fafc;
+  --color-paper: #f1f2f1;
+  --color-paper-sunk: #e7e8e7;
+  --color-surface: #f9faf9;
+  --color-surface-card: #f9faf9;
+  --color-surface-hover: #f1f2f1;
 
-  --color-ink: #0f172a;
-  --color-ink-2: #334155;
-  --color-ink-3: #64748b;
+  --color-ink: #17181b;
+  --color-ink-2: #4b4c4e;
+  --color-ink-3: #686869;
 
-  --color-rule: #e2e8f0;
-  --color-rule-strong: #cbd5e1;
+  --color-rule: #d7d8d7;
+  --color-rule-strong: #c1c2c2;
 
-  --color-accent: #2563eb;
-  --color-accent-deep: #1d4ed8;
-  --color-accent-wash: #eff6ff;
+  --color-accent: #8a1c3a;
+  --color-accent-deep: #711730;
+  --color-accent-wash: #e8dfe1;
+  /* Üzerine beyaz yazı gelen dolgu (düğmeler) */
+  --color-accent-solid: #8a1c3a;
 
-  --color-positive: #10b981;
+  --color-positive: #0e7c59;
   --color-positive-wash: #ecfdf5;
 
   --badge-bg: rgba(241, 245, 249, 0.9);
@@ -45,21 +49,22 @@
 
   --color-ink: #f8fafc;
   --color-ink-2: #a1a1aa;
-  --color-ink-3: #71717a;
+  --color-ink-3: #8f909b;
 
   --color-rule: rgba(255, 255, 255, 0.08);
   --color-rule-strong: rgba(255, 255, 255, 0.16);
 
-  --color-accent: #3b82f6;
-  --color-accent-deep: #60a5fa;
-  --color-accent-wash: rgba(59, 130, 246, 0.12);
+  --color-accent: #bf8293;
+  --color-accent-deep: #d0a3af;
+  --color-accent-wash: rgba(191, 130, 147, 0.12);
+  --color-accent-solid: #96334e;
 
   --color-positive: #10b981;
   --color-positive-wash: rgba(16, 185, 129, 0.12);
 
   --badge-bg: rgba(19, 23, 34, 0.85);
   --card-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
-  --card-shadow-hover: 0 20px 40px -10px rgba(0, 0, 0, 0.8), 0 0 25px rgba(59, 130, 246, 0.1);
+  --card-shadow-hover: 0 20px 40px -10px rgba(0, 0, 0, 0.8), 0 0 25px rgba(191, 130, 147, 0.08);
 }
 
 @theme {
@@ -79,13 +84,24 @@
   --color-accent: var(--color-accent);
   --color-accent-deep: var(--color-accent-deep);
   --color-accent-wash: var(--color-accent-wash);
+  --color-accent-solid: var(--color-accent-solid);
 
   --color-positive: var(--color-positive);
 
   /* --- Tipografi Aileleri ---------------------------------------------- */
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Büyük yazıda İ, Ü, Ğ noktaları üst satıra değmesin */
+  --text-3xl--line-height: 1.25;
+  --text-4xl--line-height: 1.22;
+  --text-5xl--line-height: 1.22;
+  --text-6xl--line-height: 1.14;
+  --text-7xl--line-height: 1.14;
+  --text-8xl--line-height: 1.14;
+  --tracking-tight: -0.02em;
+  --tracking-tighter: -0.035em;
 
   /* --- Tipografi Ölçeği ------------------------------------------------- */
   --text-display: clamp(3rem, 1.8rem + 6vw, 6.5rem);
@@ -94,12 +110,12 @@
   --text-display--font-weight: 800;
 
   --text-h1: clamp(2rem, 1.5rem + 2.5vw, 3.5rem);
-  --text-h1--line-height: 1.05;
+  --text-h1--line-height: 1.2;
   --text-h1--letter-spacing: -0.03em;
   --text-h1--font-weight: 700;
 
   --text-h2: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
-  --text-h2--line-height: 1.2;
+  --text-h2--line-height: 1.28;
   --text-h2--letter-spacing: -0.025em;
   --text-h2--font-weight: 700;
 
@@ -152,6 +168,7 @@
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 
   p {
@@ -169,7 +186,7 @@
   }
 
   ::selection {
-    background-color: var(--color-accent);
+    background-color: var(--color-accent-solid);
     color: #ffffff;
   }
 
@@ -194,6 +211,27 @@
    ========================================================================== */
 
 @layer components {
+  /* Ziyaretçi sayfalarında küçük yazı bir tık büyük; yönetim paneli 12 pikselde kalır */
+  .site {
+    --text-xs: 0.8125rem;
+  }
+
+  /* Giriş ekranındaki portre: arkasında ışık, altı zemine karışır */
+  .portrait::before {
+    content: '';
+    position: absolute;
+    inset: 4%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #ffffff 45%, transparent);
+  }
+  .dark .portrait::before {
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.12) 30%, transparent);
+  }
+  .portrait img {
+    position: relative;
+    mask-image: linear-gradient(#000 68%, transparent 99%);
+  }
+
   .shell {
     width: 100%;
     max-width: 1440px;
@@ -398,6 +436,11 @@
   font-weight: 700;
 }
 
+/* Küçük kalın başlıkta "ğ" işareti harfe değiyor; sayfa başlıklarında da 20 piksele kadar yarı kalın kullanılır */
+.readme-view :is(h3, h4, h5, h6) {
+  font-weight: 600;
+}
+
 /* Prose gövde — kod bloğu / hljs span'larına dokunma (aksi halde koyu ink, koyu zeminde kaybolur).
    Burada text-align verme: README'deki align="center" ezilir. Varsayılan sola yaslama .readme-view'den gelir. */
 .readme-view :is(p, li, td, th, blockquote) {
@@ -498,22 +541,22 @@
 
 .reveal {
   opacity: 0;
-  transform: translateY(12px);
-  transition: opacity 0.6s var(--ease-editorial), transform 0.6s var(--ease-editorial);
+  transition: opacity 0.5s ease;
   transition-delay: var(--reveal-delay, 0ms);
-  will-change: opacity, transform;
 }
 
 .reveal[data-visible="true"] {
   opacity: 1;
-  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal {
     opacity: 1;
-    transform: none;
     transition: none !important;
+  }
+
+  .animate-marquee {
+    animation: none !important;
   }
 }
 
@@ -528,7 +571,7 @@
 }
 
 .animate-marquee {
-  animation: marquee 32s linear infinite;
+  animation: marquee 90s linear infinite;
 }
 
 @keyframes spin-slow {

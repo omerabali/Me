@@ -34,18 +34,18 @@ export const ExperiencePage: React.FC = () => {
                 }`}
               >
                 {/* Zaman Çizelgesi Noktası (Dot) */}
-                <div className="absolute left-4 -translate-x-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-full border-4 border-paper bg-accent text-white shadow-md md:left-1/2">
-                  <div className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                <div className="absolute left-4 -translate-x-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-full border-4 border-paper bg-accent-solid text-white shadow-md md:left-1/2">
+                  <div className="h-2 w-2 rounded-full bg-white" />
                 </div>
 
                 {/* İçerik Kartı */}
                 <div
-                  className={`ml-12 w-full md:ml-0 md:w-1/2 ${
-                    isEven ? 'md:pl-10' : 'md:pr-10'
+                  className={`w-full pl-12 md:w-1/2 ${
+                    isEven ? 'md:pl-10' : 'md:pl-0 md:pr-10'
                   }`}
                 >
                   <Reveal delay={index * 100}>
-                    <div className="neo-card p-6 md:p-8 transition-transform hover:-translate-y-1">
+                    <div className="neo-card p-6 md:p-8">
                       {/* Tarih & Süre Rozeti */}
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
                         <div className="flex items-center gap-2">
@@ -54,7 +54,7 @@ export const ExperiencePage: React.FC = () => {
                             {exp.period}
                           </span>
                           {exp.duration && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent">
                               <Clock className="h-3 w-3" />
                               {exp.duration}
                             </span>
@@ -68,7 +68,7 @@ export const ExperiencePage: React.FC = () => {
 
                       {/* Rol ve Şirket */}
                       <div className="mt-4">
-                        <h2 className="font-display text-lg font-bold text-ink">
+                        <h2 className="font-display text-lg font-semibold text-ink">
                           {exp.role}
                         </h2>
                         <p className="mt-0.5 text-xs font-semibold text-ink-2">

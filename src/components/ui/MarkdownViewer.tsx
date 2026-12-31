@@ -120,17 +120,17 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({ content }) => {
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="font-display text-lg md:text-xl font-bold text-ink pb-1.5 mb-2.5 border-b border-rule/60 mt-5">
+            <h2 className="font-display text-lg md:text-xl font-semibold text-ink pb-1.5 mb-2.5 border-b border-rule/60 mt-5">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="font-display text-base font-bold text-ink mb-2 mt-4">
+            <h3 className="font-display text-[17px] font-semibold text-ink mb-2 mt-4">
               {children}
             </h3>
           ),
           h4: ({ children }) => (
-            <h4 className="font-display text-sm font-bold text-ink mb-1.5 mt-3">
+            <h4 className="font-display text-sm font-semibold text-ink mb-1.5 mt-3">
               {children}
             </h4>
           ),

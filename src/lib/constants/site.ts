@@ -19,7 +19,7 @@ export const SITE = {
   gpa: '3.62',
   algorithmCount: '400+',
   /** Giriş ekranındaki portre ve Hakkımda'daki profil fotoğrafı (public/) */
-  heroImage: '/profile-avatar-studio.webp',
+  heroImage: '/portrait.webp',
   avatar: '/profile-avatar.webp',
   /** Boşsa src/assets/logo.webp */
   logo: '',
@@ -39,5 +39,4 @@ export const SITE = {
   showCertificates: 'on',
   showContactForm: 'on',
   showEnglish: 'on',
-  showGerman: 'on',
 } as const;

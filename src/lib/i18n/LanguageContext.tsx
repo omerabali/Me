@@ -32,7 +32,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [chosen, setLanguageState] = useState<Language>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === 'tr' || saved === 'en' || saved === 'de') {
+      if (saved === 'tr' || saved === 'en') {
         return saved;
       }
     } catch {
@@ -79,7 +79,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   // Panelden kapatılan dili seçmiş ziyaretçi Türkçe görür
   const language = useMemo<Language>(() => {
     const { site } = buildSite(docs, 'tr');
-    return (chosen === 'en' && site.showEnglish === 'off') || (chosen === 'de' && site.showGerman === 'off') ? 'tr' : chosen;
+    return site.showEnglish === 'off' ? 'tr' : chosen;
   }, [docs, chosen]);
 
   useEffect(() => {

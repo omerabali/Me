@@ -1,4 +1,4 @@
-export type Language = 'tr' | 'en' | 'de';
+export type Language = 'tr' | 'en';
 
 export interface SkillCategory {
   title: string;
@@ -108,7 +108,6 @@ export interface Translations {
     ctaTitle: string;
     ctaDesc: string;
     ctaButton: string;
-    liveProduction: string;
     architectureReadme: string;
     readmeMissing: string;
     liveDemo: string;
@@ -348,8 +347,7 @@ export const translations: Record<Language, Translations> = {
       ctaDesc:
         'Fikirlerinizi yapay zeka destekli mobil ve full-stack mimarilere dönüştürmek için iletişime geçebilirsiniz.',
       ctaButton: 'İletişime Geç',
-      liveProduction: 'CANLI PRODUCTION',
-      architectureReadme: 'Mimari & README',
+      architectureReadme: 'README İncele',
       readmeMissing: 'README henüz yayınlanmadı',
       liveDemo: 'Canlı Demo',
     },
@@ -568,9 +566,9 @@ export const translations: Record<Language, Translations> = {
       noResults: 'Eşleşen proje bulunamadı.',
       noResultsHint: 'Filtreleri sıfırlamayı deneyin.',
       clearFilters: 'Filtreleri Temizle',
-      code: 'Kod',
+      code: 'GitHub',
       readme: 'README İncele',
-      demo: 'Demo',
+      demo: 'Canlı Demo',
     },
     contact: {
       title: 'İletişime Geçin',
@@ -780,8 +778,7 @@ export const translations: Record<Language, Translations> = {
       ctaDesc:
         'Reach out to turn your concepts into AI-powered mobile apps and high-performance digital systems.',
       ctaButton: 'Get in Touch',
-      liveProduction: 'LIVE PRODUCTION',
-      architectureReadme: 'Architecture & README',
+      architectureReadme: 'View README',
       readmeMissing: 'README not published yet',
       liveDemo: 'Live Demo',
     },
@@ -1000,9 +997,9 @@ export const translations: Record<Language, Translations> = {
       noResults: 'No matching projects found.',
       noResultsHint: 'Try resetting the filters.',
       clearFilters: 'Clear Filters',
-      code: 'Code',
+      code: 'GitHub',
       readme: 'View README',
-      demo: 'Demo',
+      demo: 'Live Demo',
     },
     contact: {
       title: 'Get in Touch',
@@ -1097,435 +1094,4 @@ export const translations: Record<Language, Translations> = {
     },
   },
 
-  de: {
-    nav: {
-      home: 'Startseite',
-      about: 'Über mich',
-      projects: 'Projekte',
-      experience: 'Erfahrung',
-      contact: 'Kontakt',
-      cvDownload: 'Lebenslauf',
-      skipToContent: 'Zum Inhalt springen',
-    },
-    hero: {
-      greetingBadge: 'HALLO, ICH BIN ÖMER ABALI',
-      titleMain: 'SOFTWARE',
-      titleAccent: 'INGENIEUR',
-      ctaProjects: 'PROJEKTE ENTDECKEN',
-      ctaContact: 'KONTAKT AUFNEHMEN',
-      statusBadge: 'VERFÜGBAR FÜR NEUE PROJEKTE',
-      badge1: 'Full-Stack Entwickler',
-      badge2: 'KI & LLM Ingenieur',
-      badge3: 'Mobile App Entwickler',
-      titleRole: 'AI Engineer · Mobile & Full-Stack Developer',
-      bio: 'KI-fokussierter Softwaretechnik-Student: skalierbare SaaS, LLM-Systeme und Full-Stack-Apps — mit dem Ziel, als AI Engineer zu spezialisieren.',
-      viewProfile: 'Profil ansehen',
-      downloadCv: 'Lebenslauf herunterladen',
-      statRepos: 'Open Source',
-      statReposSub: 'GitHub Repositories & Architekturlösungen',
-      statGpa: 'Akademischer Erfolg',
-      statGpaSub: 'Softwaretechnik GPA / 4.00',
-      statArea: 'Schwerpunkt',
-      statAreaSub: 'KI/ML, Mobile & Full-Stack Systeme',
-    },
-    home: {
-      marqueeItems: [
-        'PYTHON • C# • JAVA • TYPESCRIPT • DART',
-        'KÜNSTLICHE INTELLIGENZ & MASCHINELLES LERNEN',
-        'REACT & TAILWINDCSS FULL-STACK',
-        'FLUTTER & KOTLIN MOBILE ENTWICKLUNG',
-        'GENERATIVE KI & IMAGE-TO-IMAGE-TRANSFORMATION',
-        'COMPUTER VISION & DEEP LEARNING',
-        'DOCKER, AWS & LINUX DEVOPS',
-        'WEBSOCKET ECHTZEIT-ARCHITEKTUREN',
-        'POSTGRESQL, MYSQL & FIREBASE',
-        'CLEAN ARCHITECTURE & SKALIERBARE SAAS',
-      ],
-      manifestoTitle:
-        'Transformation algorithmischen Denkens und moderner KI-Lösungen in benutzerzentrierte, hochperformante Software.',
-      readJourney: 'Karriereweg & Details lesen',
-      manifestoBio:
-        'Ich arbeite an der Schnittstelle von Systemarchitektur, KI-Modellen und interaktiven modernen Weberlebnissen. Anstatt Design und Engineering getrennt zu betrachten, vereine ich sie in einem fließenden Prozess. Von autonomen LLMs und RAG-Pipelines bis hin zu Cloud-Services mit Mikrosekunden-Latenz baue ich skalierbare Lösungen nach Industriestandards.',
-      statRepos: 'GitHub-Repositories',
-      statHonors: 'Hohe Auszeichnung (CGPA)',
-      statAlgorithms: 'Algorithmenlösungen',
-      featuredHeading: 'Ausgewählte Architekturen & Arbeiten',
-      viewAllRepos: 'Alle Repositories durchsuchen',
-      servicesTitle: 'Engineering- & Entwicklungslösungen',
-      servicesSubtitle:
-        'Kernkompetenzen für moderne Produkte, skalierbare Plattformen und KI-gestützte Systeme.',
-      services: [
-        {
-          title: 'Full-Stack-Webentwicklung',
-          desc: 'Moderne, ultraschnelle Webarchitekturen mit React, Vite, TypeScript und FastAPI. Fokus auf sauberen Code, SEO-Sichtbarkeit und Barrierefreiheit.',
-          tags: ['React', 'TypeScript', 'FastAPI', 'Tailwind', 'PostgreSQL'],
-        },
-        {
-          title: 'KI- & Deep-Learning-Systeme',
-          desc: 'Produktionsreife LLM-Pipelines, RAG-Architekturen (Retrieval-Augmented Generation), Vektordatenbank-Integration (pgvector) und autonome KI-Agenten.',
-          tags: ['Gemini / LLM', 'RAG Pipeline', 'pgvector', 'PyTorch', 'Embeddings'],
-        },
-        {
-          title: 'Asynchrone Microservices & Cloud',
-          desc: 'Hochgradig parallele FastAPI-Dienste, Neon Serverless PostgreSQL-Architektur, Docker-Containerisierung und zuverlässige Cloud-Infrastruktur.',
-          tags: ['FastAPI', 'Neon PostgreSQL', 'Docker', 'REST API', 'Redis'],
-        },
-        {
-          title: 'Flutter & Plattformübergreifendes Mobile',
-          desc: 'Flüssige mobile 60fps-Apps für iOS und Android aus einer einzigen Codebasis mit nativer Performance und reaktivem Zustandsmanagement.',
-          tags: ['Flutter', 'Dart', 'BLoC / Provider', 'iOS & Android', 'State Management'],
-        },
-      ],
-      whyWorkTitle: 'Warum wir zusammenarbeiten sollten',
-      whyWorkItems: [
-        {
-          number: '01',
-          title: 'Direkte Kommunikation',
-          desc: 'Direkter persönlicher Austausch mit dem Ingenieur, der das System entwirft und programmiert – ohne Vermittler.',
-        },
-        {
-          number: '02',
-          title: 'Design- und Code-Kohärenz',
-          desc: 'Visuelle Eleganz und solide Architektur aus einer Hand; kein Detailverlust zwischen Konzeption und fertigem Code.',
-        },
-        {
-          number: '03',
-          title: 'Produktionsreifer sauberer Code',
-          desc: 'Nicht nur Mockups: typsichere, testbare Architekturen mit Microservices und Cloud-Datenbanken für den Produktiveinsatz.',
-        },
-        {
-          number: '04',
-          title: 'Schnelle Iteration',
-          desc: 'KI-gestützte moderne Entwicklungsmethoden für eine zügige und verzögerungsfreie Projektrealisierung.',
-        },
-      ],
-      finalCtaTitle: 'Lassen Sie uns gemeinsam ein beeindruckendes Projekt verwirklichen.',
-      copied: 'KOPIERT!',
-      sendMessage: 'NACHRICHT SENDEN',
-    },
-    featured: {
-      badge: 'Portfolio',
-      title: 'Ausgewählte Projekte',
-      viewAll: 'Alle anzeigen',
-      inspect: 'Prüfen',
-      ctaTitle: 'Lassen Sie uns gemeinsam ein Projekt entwickeln.',
-      ctaDesc:
-        'Nehmen Sie Kontakt auf, um Ihre Ideen in KI-gestützte mobile Apps und moderne Softwaresysteme umzusetzen.',
-      ctaButton: 'Kontakt aufnehmen',
-      liveProduction: 'PRODUKTION LIVE',
-      architectureReadme: 'Architektur & README',
-      readmeMissing: 'README noch nicht veröffentlicht',
-      liveDemo: 'Live-Demo',
-    },
-    about: {
-      title: 'Über mich',
-      roleBadge: 'KI-INGENIEUR · MOBILE & FULL-STACK',
-      bioP1:
-        'Ich bin ein KI-fokussierter Softwaretechnik-Student mit Erfahrung in skalierbaren SaaS-Plattformen, LLM-integrierten Systemen und Full-Stack-Anwendungen. Ich arbeite mit Machine Learning, Computer Vision und KI-Automatisierung — Ziel: Spezialisierung als AI Engineer.',
-      bioP2:
-        'Ich entwickle mit Python, TypeScript, React, Flutter, Kotlin, Java und C#. Frontend und Backend gehören zusammen; mobil mit Flutter/Kotlin, DevOps mit Docker, AWS, Git und Linux — getragen von Systemdesign, Clean Architecture und produktorientierter Entwicklung.',
-      bioP3:
-        'Ich bin im 4. Studienjahr Softwaretechnik an der Universität Kırklareli (GPA 3.62 / 4.00). Im RAG-Praktikum bei Yukatek Bilişim entstand die Beacon-Plattform unter STAJ22001. Mit 60+ GitHub-Projekten und 400+ Algorithmus-Lösungen arbeite ich derzeit an KI-gestützter Content-Automation und intelligenten Kommunikationsplattformen.',
-      quote:
-        'Theorie soll zu kommerziell tragfähigen Generative-AI- und Full-Stack-Produkten werden — Modell, Oberfläche und Infrastruktur als ein System.',
-      skillsTitle: 'Fähigkeiten & Kompetenzen',
-      skillCategories: [
-        {
-          title: 'KI, Machine Learning & Deep Learning',
-          skills: [
-            'PyTorch & Deep Learning',
-            'Machine Learning (Regression / Klassifikation)',
-            'Retrieval-Augmented Generation (RAG) & LLMs',
-            'Computer Vision (YOLOv8, SAM-2, OpenCV)',
-            'Vektordatenbanken (pgvector, ChromaDB)',
-            'Pandas & NumPy Datenverarbeitung',
-            'Semantische Suche & Embedding-Pipelines',
-            'Autonome KI-Agenten & Prompt Engineering',
-          ],
-        },
-        {
-          title: 'Mobile App-Entwicklung',
-          skills: [
-            'Flutter & Dart',
-            'Kotlin (Android)',
-            'Cross-Platform-Architektur (iOS / Android)',
-            'Mobile UI/UX & Flüssige Animationen',
-            'State Management (Bloc / Provider)',
-            'Firebase Mobile Backend Integration',
-            'Offline-First & Lokale Persistenz',
-            'RESTful & WebSocket Mobile Clients',
-            'Capacitor & Hybride Deployments',
-          ],
-        },
-        {
-          title: 'Backend & Asynchrone Architekturen',
-          skills: [
-            'Python & FastAPI (Asynchrone API)',
-            'Java & C# (OOP & Entwurfsmuster)',
-            'PostgreSQL & MySQL & DynamoDB',
-            'SQLAlchemy, Pydantic & ORM',
-            'Microservices Architektur & RESTful APIs',
-            'Docker & Containerisierung',
-            'Redis & Sub-Millisekunden Caching',
-            'WebSocket Echtzeit-Event-Streams',
-          ],
-        },
-        {
-          title: 'Frontend & Websysteme',
-          skills: [
-            'React 19 & Next.js',
-            'TypeScript & Modernes JavaScript',
-            'Tailwind CSS v4 & Design-Systeme',
-            'Framer Motion & 3D Weberlebnisse',
-            'State & Cache Management (SWR / React Query)',
-            'Responsive Layouts & Barrierefreiheit',
-            'Performance & Core Web Vitals Optimierung',
-            'Figma zu Production Code',
-          ],
-        },
-        {
-          title: 'Systemdesign, Cloud & Disziplin',
-          skills: [
-            'Clean Architecture Prinzipien',
-            'GoF Design Patterns',
-            'Git & GitHub Versionskontrolle',
-            'CI/CD Pipelines & GitHub Actions',
-            'Linux / Bash Automatisierung',
-            'AWS & Cloud Deployments',
-            'Datenmodellierung & ETL',
-            'Akademische Disziplin (GPA 3.62)',
-          ],
-        },
-      ],
-      educationTitle: 'Ausbildung',
-      educationItems: [
-        {
-          degree: 'B.Sc. Softwaretechnik (4. Studienjahr)',
-          school: 'Universität Kırklareli',
-          period: '2023 — 2027',
-          gpa: 'GPA: 3.62 / 4.00',
-          description:
-            'Schwerpunkte: Algorithmen, Datenstrukturen, KI, Bildverarbeitung und Softwarearchitektur. Aktiver Student.',
-        },
-      ],
-      certificatesTitle: 'Zertifikate & Weiterbildungen',
-      viewCertificate: 'Zertifikat ansehen',
-      verifiedBadge: 'Verifizierter Nachweis',
-      certificateItems: [
-        {
-          title: 'Machine Learning Bootcamp',
-          issuer: 'Tech Istanbul',
-          period: '2025',
-          description:
-            'Intensivtraining zu Deep-Learning-Modellen (CNN, ResNet), PyTorch-Optimierungen und End-to-End-KI-Datenpipelines.',
-        },
-        {
-          title: 'Fortgeschrittene Algorithmen und Datenstrukturen',
-          issuer: 'BTK Akademie',
-          period: '2024',
-          description:
-            'Asymptotische Komplexitätsanalyse (Big-O), dynamische Programmierung, Graphentheorie und Datenstrukturoptimierung.',
-        },
-        {
-          title: 'Algorithmenentwurf',
-          issuer: 'BTK Akademie',
-          period: '2025',
-          description:
-            'Algorithmische Denkparadigmen, Divide & Conquer, Greedy-Methoden und systematische mathematische Problemlösung.',
-        },
-        {
-          title: 'Datenmodellierung',
-          issuer: 'BTK Akademie',
-          period: '2024',
-          description:
-            'Relationales Datenbankdesign (RDBMS), Normalisierungsphasen, ER-Diagramme und SQL-Optimierungsprinzipien.',
-        },
-        {
-          title: 'C++ und Programmierung von Grund auf',
-          issuer: 'Udemy',
-          period: '2025',
-          description:
-            'Objektorientierte Programmierung (OOP), dynamische Speicherverwaltung (Pointers/References), modernes C++ und STL.',
-        },
-        {
-          title: 'Einführung in die Informationstechnologie',
-          issuer: 'BTK Akademie',
-          period: '2023',
-          description:
-            'Computerarchitektur, Betriebssystemgrundlagen, Netzwerkprotokolle und Standards moderner IT-Infrastrukturen.',
-        },
-        {
-          title: 'Effektives LinkedIn-Profil aufbauen',
-          issuer: 'BTK Akademie',
-          period: '2024',
-          description:
-            'Ingenieurportfolio-Positionierung, technisches Branding, professionelles Networking und Branchensichtbarkeit.',
-        },
-      ],
-    },
-    experience: {
-      eyebrow: 'Karriere & Werdegang',
-      title: 'Erfahrung',
-      description:
-        'Software-Engineering-Praktikum, Open-Source-Initiativen und eigenständige SaaS-Entwicklung.',
-      items: [
-        {
-          period: '2025 (8 Wochen / 40 Tage)',
-          duration: 'Praktikum',
-          role: 'Software-Engineering-Praktikant',
-          company: 'Yukatek Bilişim A.Ş.',
-          location: 'Hybrid / Istanbul',
-          description:
-            'Schwerpunkt auf modernen Webarchitekturen, Web-Worker-Performance-Optimierung und der Entwicklung der unternehmensweiten RAG-basierten Lebenslauf-Analyseplattform Beacon.',
-          achievements: [
-            'ThreadLab Visualizer: Entwicklung asynchroner Aufgabenverteilung mit Web Workern zur Vermeidung von UI-Blockaden im JavaScript Main Thread.',
-            'Beacon RAG-Pipeline: Implementierung von strukturbewusstem CV-Parsing, OpenAI-Vektorisierung und PostgreSQL pgvector (HNSW) für semantische Kandidatensuche.',
-            'Asynchrone Pipeline & Hybrides Reranking: Aufbau einer asynchronen Pipeline mit Redis und 4 parallelen BullMQ-Workern sowie einer GPT-4o-mini gestützten hybriden Reranking-Engine.',
-          ],
-          skills: [
-            'Astro 5',
-            'TypeScript',
-            'Express.js',
-            'PostgreSQL (pgvector)',
-            'Redis & BullMQ',
-            'OpenAI API (RAG)',
-            'Prisma',
-            'Docker',
-          ],
-        },
-        {
-          period: '2024 — Heute',
-          duration: 'Aktiv',
-          role: 'Full-Stack & Mobile / KI-Entwickler',
-          company: 'Unabhängige & Open-Source-Projekte',
-          location: 'Remote',
-          description:
-            'Entwicklung plattformübergreifender mobiler Apps mit Flutter, Full-Stack-Websystemen mit React & TypeScript und generativer KI-SaaS-Plattformen.',
-          achievements: [
-            'Skill-Identity-Engine: Entwicklung einer KI-Karriere-SaaS zur Analyse von Lebensläufen und GitHub-Profilen mit Erkennung von Wissenslücken und personalisierten Roadmaps.',
-            'AI Medium Design: Aufbau einer Content-Automatisierungsplattform mit Trend-Scraping und Gemini-API zur autonomen Erstellung technischer Artikel.',
-            'Lexis App & Farm AI: Entwicklung responsiver Flutter- und Dart-Mobil-Apps mit reaktivem State-Management und KI-gestützten Entscheidungshilfen.',
-            'Chatter Stream: Bereitstellung einer latenzarmen Echtzeit-Kommunikationsplattform basierend auf WebSocket-Architektur und ereignisgesteuertem Streaming.',
-          ],
-          skills: [
-            'React',
-            'TypeScript',
-            'Flutter & Dart',
-            'Python',
-            'FastAPI',
-            'Machine Learning',
-            'Gemini API',
-            'Tailwind CSS',
-            'PostgreSQL',
-            'Docker',
-          ],
-        },
-      ],
-    },
-    projects: {
-      titlePrefix: 'Mein',
-      titleHighlight: 'Portfolio',
-      subtitle:
-        'Präsentation von Open-Source-Repositories und Softwarearchitekturlösungen, die direkt mit GitHub synchronisiert werden.',
-      allFilter: 'Alle',
-      searchPlaceholder: 'Projekte oder Technologien suchen...',
-      noResults: 'Keine passenden Projekte gefunden.',
-      noResultsHint: 'Versuchen Sie, die Filter zurückzusetzen.',
-      clearFilters: 'Filter zurücksetzen',
-      code: 'Code',
-      readme: 'README ansehen',
-      demo: 'Demo',
-    },
-    contact: {
-      title: 'Kontakt aufnehmen',
-      subtitle:
-        'Haben Sie ein Projekt im Kopf oder möchten Sie zusammenarbeiten? Ich freue mich auf Ihre Nachricht.',
-      emailCardTitle: 'E-Mail',
-      phoneCardTitle: 'Telefon',
-      linkedinCardTitle: 'LinkedIn',
-      copy: 'Kopieren',
-      copied: 'Kopiert!',
-      callNow: 'Jetzt anrufen',
-      viewProfile: 'Profil ansehen',
-      nameLabel: 'Vollständiger Name',
-      namePlaceholder: 'Ihr vollständiger Name',
-      nameRequired: 'Bitte geben Sie Ihren vollständigen Namen ein.',
-      emailLabel: 'E-Mail-Adresse',
-      emailPlaceholder: 'beispiel@domain.de',
-      emailRequired: 'Bitte geben Sie Ihre E-Mail-Adresse ein.',
-      emailInvalid: 'Bitte geben Sie eine gültige E-Mail-Adresse ein.',
-      messageLabel: 'Nachricht',
-      messagePlaceholder: 'Beschreiben Sie Ihr Projekt oder Ihre Idee...',
-      messageRequired: 'Bitte schreiben Sie Ihre Nachricht.',
-      messageMin: 'Ihre Nachricht muss mindestens 10 Zeichen lang sein.',
-      sendButton: 'Nachricht senden',
-      sending: 'Wird gespeichert...',
-      successTitle: 'Nachricht gespeichert!',
-      successDesc:
-        'Falls sich auch Ihre E-Mail-App geöffnet hat, können Sie den vorbereiteten Entwurf zusätzlich von dort senden.',
-      saveFailed:
-        'Ihre Nachricht konnte nicht gespeichert werden. Sie können den Entwurf in Ihrer E-Mail-App senden, an die obige Adresse schreiben oder es gleich noch einmal versuchen.',
-      sendAnother: 'Weitere Nachricht senden',
-      mailSubject: 'Portfolio Contact',
-    },
-    seo: {
-      title: 'Ömer Abalı',
-      description: 'Ömer Abalı — Full-Stack Developer & AI Engineer. Ich verwandle KI, Computer Vision und asynchrone Microservice-Architekturen in skalierbare Produkte.',
-    },
-    projectPage: {
-      back: 'Zurück zu allen Projekten',
-      share: 'Teilen',
-      shared: 'Link kopiert',
-      code: 'GitHub-Code',
-      demo: 'Live-Demo',
-      stars: 'Sterne',
-      forks: 'Forks',
-      contents: 'Inhalt',
-      loading: 'Projekt und README werden geladen...',
-      noReadme: 'Für dieses Projekt gibt es noch keine README.',
-      imageError: 'Bild konnte nicht geladen werden',
-      diagramError: 'Diagramm konnte nicht gezeichnet werden, Quelltext',
-      copyCode: 'Kopieren',
-      codeCopied: 'Kopiert!',
-      notFoundTitle: 'Projekt nicht gefunden',
-      notFoundDesc: 'Das Projekt existiert nicht oder wurde entfernt.',
-      loadError: 'Projektdetails und README konnten nicht geladen werden. Bitte erneut versuchen.',
-    },
-    notFound: {
-      eyebrow: 'Fehler 404',
-      title: 'Diese Seite existiert nicht.',
-      desc: 'Der Inhalt wurde verschoben oder hat nie existiert.',
-      back: 'Zur Startseite',
-    },
-    categories: [
-      { id: 'ai-ml', title: 'KI & Maschinelles Lernen' },
-      { id: 'web-cloud', title: 'Web & Cloud' },
-      { id: 'mobile', title: 'Mobile Anwendungen' },
-      { id: 'software-algo', title: 'Software & Systeme' },
-    ],
-    pageError: {
-      title: 'Die Seite konnte nicht geladen werden',
-      desc: 'Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
-      retry: 'Erneut versuchen',
-    },
-    footer: {
-      description:
-        'Persönliches Portfolio mit Fokus auf zukunftsweisende KI-Integrationen, moderne mobile Anwendungen und skalierbare Full-Stack-Webarchitekturen.',
-      systemStatus: 'Systemstatus: Online',
-      quickLinks: 'Schnellzugriff',
-      connect: 'Kontakt & Soziales',
-      rights: 'Alle Rechte vorbehalten.',
-      poweredBy: 'Entwickelt mit React 19 & FastAPI',
-      backToTop: 'Nach oben',
-    },
-    modal: {
-      stars: 'Sterne',
-      forks: 'Forks',
-      viewOnGithub: 'GitHub Repo',
-      liveDemo: 'Live-Demo',
-      techStack: 'Verwendete Technologien',
-      readmeTitle: 'GitHub README & Projektdokumentation',
-      close: 'Schließen',
-    },
-  },
 };

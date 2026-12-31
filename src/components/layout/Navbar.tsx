@@ -12,7 +12,6 @@ import { Logo } from '../ui/Logo';
 const LANGUAGES: { code: Language; label: string }[] = [
   { code: 'tr', label: 'TR' },
   { code: 'en', label: 'EN' },
-  { code: 'de', label: 'DE' },
 ];
 
 export const Navbar: React.FC = () => {
@@ -35,9 +34,7 @@ export const Navbar: React.FC = () => {
     { label: t.nav.contact, path: '/contact' },
   ];
 
-  const languages = LANGUAGES.filter(
-    ({ code }) => code === 'tr' || (code === 'en' ? site.showEnglish : site.showGerman) === 'on',
-  );
+  const languages = LANGUAGES.filter(({ code }) => code === 'tr' || site.showEnglish === 'on');
 
   const close = useCallback(() => {
     setOpen(false);
@@ -162,7 +159,7 @@ export const Navbar: React.FC = () => {
                   className={cn(
                     'flex flex-1 items-center justify-center rounded-lg py-2.5 text-xs font-semibold transition-all',
                     language === lang.code
-                      ? 'bg-accent text-white shadow-xs'
+                      ? 'bg-accent-solid text-white shadow-xs'
                       : 'text-ink-2 hover:text-ink',
                   )}
                 >
@@ -193,14 +190,14 @@ export const Navbar: React.FC = () => {
         <div className="shell flex items-center justify-between gap-4">
           <Link
             to="/"
-            className="flex items-center"
+            className="flex shrink-0 items-center"
             aria-label={`${site.name} — ${t.nav.home}`}
             onClick={close}
           >
             <Logo size="md" />
           </Link>
 
-          <nav aria-label="Ana menü" className="hidden items-center gap-7 md:flex">
+          <nav aria-label="Ana menü" className="hidden items-center gap-4 whitespace-nowrap md:flex lg:gap-7">
             {navItems.map((item) => (
               <NavLink
                 key={item.path}
@@ -225,7 +222,7 @@ export const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => setLangMenuOpen((v) => !v)}
                 className="flex items-center gap-1.5 rounded-xl border border-rule bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink transition-all hover:border-ink hover:bg-surface-hover"
-                aria-label="Dil değiştir / Change language / Sprache ändern"
+                aria-label="Dil değiştir / Change language"
                 aria-expanded={langMenuOpen}
               >
                 <Globe className="h-3.5 w-3.5 text-ink-2" />
@@ -245,7 +242,7 @@ export const Navbar: React.FC = () => {
                       className={cn(
                         'flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
                         language === lang.code
-                          ? 'bg-accent text-white font-semibold'
+                          ? 'bg-accent-solid text-white font-semibold'
                           : 'text-ink hover:bg-surface',
                       )}
                     >
@@ -269,13 +266,13 @@ export const Navbar: React.FC = () => {
               {theme === 'dark' ? (
                 <Sun className="h-4 w-4 text-amber-400 transition-transform rotate-0 scale-100" />
               ) : (
-                <Moon className="h-4 w-4 text-slate-700 transition-transform rotate-0 scale-100" />
+                <Moon className="h-4 w-4 text-ink-2 transition-transform rotate-0 scale-100" />
               )}
             </button>
 
             <Link
               to="/contact"
-              className="hidden sm:inline-flex items-center rounded-xl bg-ink px-3.5 py-1.5 text-xs font-bold text-paper transition-all hover:opacity-90"
+              className="hidden items-center rounded-xl bg-ink px-3.5 py-1.5 text-xs font-bold text-paper transition-all hover:opacity-90 sm:inline-flex md:hidden lg:inline-flex"
             >
               <span>{t.nav.contact}</span>
             </Link>
@@ -284,7 +281,7 @@ export const Navbar: React.FC = () => {
               <a
                 href={fileUrl(site.cv)}
                 download={site.cvDownloadName}
-                className="hidden items-center gap-1.5 rounded-xl border border-rule-strong bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink shadow-2xs transition-all hover:border-ink hover:bg-surface-hover sm:flex"
+                className="hidden items-center gap-1.5 whitespace-nowrap rounded-xl border border-rule-strong bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink shadow-2xs transition-all hover:border-ink hover:bg-surface-hover sm:flex"
               >
                 <span>{t.nav.cvDownload}</span>
                 <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />

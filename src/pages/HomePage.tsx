@@ -13,9 +13,9 @@ import { useTranslation } from '../lib/i18n/LanguageContext';
 import { CountUp } from '../components/ui/CountUp';
 import { Reveal } from '../components/ui/Reveal';
 import { Skeleton } from '../components/ui/Skeleton';
-import { Hero360Turntable } from '../components/ui/Hero360Turntable';
+import { Hero } from '../components/ui/Hero';
 import { Marquee } from '../components/ui/Marquee';
-import { EditorialProjectShowcase } from '../components/ui/EditorialProjectShowcase';
+import { FeaturedProjectCard } from '../components/ui/ProjectCards';
 
 export const HomePage: React.FC = () => {
   const { projects, loading, total } = useProjects();
@@ -43,10 +43,10 @@ export const HomePage: React.FC = () => {
   return (
     <div className="flex flex-col gap-24 sm:gap-32 pb-16 w-full overflow-x-hidden">
       {/* -------------------------------------------------------------------
-          1. HERO BÖLÜMÜ — 360° DÖNEN KAHRAMAN SAHNESİ
+          1. GİRİŞ EKRANI
       ------------------------------------------------------------------- */}
       <section className="w-full">
-        <Hero360Turntable />
+        <Hero />
       </section>
 
       {/* -------------------------------------------------------------------
@@ -67,7 +67,7 @@ export const HomePage: React.FC = () => {
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16 items-start">
               {/* Sol Kolon: Manifesto Cümlesi */}
               <div className="lg:col-span-6">
-                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink leading-tight">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink">
                   {t.home.manifestoTitle}
                 </h2>
                 {site.showAbout === 'on' && <div className="mt-8">
@@ -94,7 +94,8 @@ export const HomePage: React.FC = () => {
                       {loading ? <Skeleton className="h-10 w-16" /> : <CountUp end={total} />}
                     </div>
                     <span className="font-mono text-[11px] text-ink-3 uppercase tracking-wider block mt-1 font-semibold">
-                      {t.home.statRepos}
+                      {/* Türkçe sayfada büyük harfe çevrilirken "GİTHUB" olmasın */}
+                      {t.home.statRepos.split(/(GitHub)/).map((part) => (part === 'GitHub' ? <span key={part} lang="en">{part}</span> : part))}
                     </span>
                   </div>}
 
@@ -149,22 +150,17 @@ export const HomePage: React.FC = () => {
                 </Link>
               </div>
 
-              {/* Geniş Format Editoryal Proje Kartları */}
-              <div className="flex flex-col gap-10">
+              {/* Üç sütunlu proje kartları */}
+              <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
                 {loading || !contentReady
                   ? Array.from({ length: 3 }).map((_, i) => (
-                      <div key={i} className="neo-card p-8 min-h-[380px]">
-                        <Skeleton className="h-8 w-1/3" />
-                        <Skeleton className="mt-4 h-32 w-full" />
+                      <div key={i} className="neo-card min-h-[380px] p-6">
+                        <Skeleton className="h-48 w-full" />
+                        <Skeleton className="mt-6 h-6 w-2/3" />
+                        <Skeleton className="mt-3 h-16 w-full" />
                       </div>
                     ))
-                  : featured.map((project, idx) => (
-                      <EditorialProjectShowcase
-                        key={project.slug || project.name}
-                        project={project}
-                        index={idx}
-                      />
-                    ))}
+                  : featured.map((project) => <FeaturedProjectCard key={project.slug || project.name} project={project} />)}
               </div>
             </div>
           </Reveal>
@@ -199,7 +195,7 @@ export const HomePage: React.FC = () => {
                     </div>
                     <div className="mt-6 flex flex-wrap gap-2">
                       {service.tags.map((tag) => (
-                        <span key={tag} className="font-mono text-[10px] text-ink-3 uppercase tracking-wider font-semibold">
+                        <span key={tag} lang="en" className="font-mono text-[11px] text-ink-3 uppercase tracking-wider font-semibold">
                           #{tag}
                         </span>
                       ))}
@@ -227,7 +223,7 @@ export const HomePage: React.FC = () => {
                 {t.home.whyWorkItems.map((item, i) => (
                   <div key={i} className="border-l border-rule pl-5">
                     <span className="font-mono text-xs text-ink-3 font-bold">{String(i + 1).padStart(2, '0')}</span>
-                    <h4 className="mt-2 font-display text-lg font-bold text-ink">
+                    <h4 className="mt-2 font-display text-lg font-semibold text-ink">
                       {item.title}
                     </h4>
                     <p className="mt-2 text-xs leading-relaxed text-ink-2">
@@ -249,7 +245,7 @@ export const HomePage: React.FC = () => {
           <div className="border-t border-rule pt-16 sm:pt-24 pb-16">
             {/* Büyük Tipografik Çağrı */}
             <div>
-              <h2 className="font-display text-4xl sm:text-6xl lg:text-7xl xl:text-8xl font-black text-ink tracking-tighter uppercase leading-[0.95]">
+              <h2 className="font-display text-4xl sm:text-6xl lg:text-7xl xl:text-8xl font-black text-ink tracking-tighter uppercase">
                 {t.home.finalCtaTitle}
               </h2>
             </div>
