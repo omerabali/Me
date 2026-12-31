@@ -128,3 +128,71 @@ def test_readme_source(c, monkeypatch):
     assert ids() == [pid]
     c.delete(url, headers=h)
     assert ids() == []
+
+
+def test_project_texts_belong_to_the_panel_after_a_full_save(c):
+    h = login(c)
+    base = {"slug": "repo", "repo_name": "Repo", "title_tr": "R", "github_url": "x"}
+    made = c.post("/api/admin/projects", json={**base, "features_tr": [" bir ", "", "iki"]}, headers=h).json()
+    assert (made["features_tr"], made["features_en"], made["own_texts"]) == (["bir", "iki"], [], True)
+    url = f"/api/admin/projects/{made['id']}"
+
+    # Eşitlemenin eklediği proje gibi: metinleri panelden kaydedilmemiş
+    from app.core.database import AsyncSessionLocal
+    from app.services import content
+
+    async def as_synced():
+        async with AsyncSessionLocal() as s:
+            await content.set_extras(s, made["id"], {"features_tr": ["oto"], "own": False})
+            await s.commit()
+    c.portal.call(as_synced)
+    assert c.put(url, json={"is_published": True}, headers=h).json()["own_texts"] is False  # yayın düğmesi metni sahiplenmez
+    listed = c.get("/api/projects").json()[0]
+    assert (listed["features_tr"], listed["own_texts"]) == (["oto"], False)
+    c.put(url, json={"title_tr": "R", "features_tr": ["benim"], "features_en": ["mine"]}, headers=h)
+    detail = c.get("/api/projects/repo").json()
+    assert (detail["features_tr"], detail["features_en"], detail["own_texts"]) == (["benim"], ["mine"], True)
+
+    # Silinen projenin maddeleri, aynı numarayı alan yeni projeye geçmez
+    c.delete(url, headers=h)
+    again = c.post("/api/admin/projects", json=base, headers=h).json()
+    assert again["features_tr"] == []
+
+
+def test_readme_taken_from_github_stays_automatic(c):
+    h = login(c)
+    base = {"repo_name": "Repo", "title_tr": "R", "github_url": "x", "readme_markdown": "# a"}
+    by_hand = c.post("/api/admin/projects", json={**base, "slug": "a"}, headers=h).json()["id"]
+    c.post("/api/admin/projects", json={**base, "slug": "b", "readme_from_github": True}, headers=h)
+    assert c.get("/api/admin/content").json()["manual_readmes"] == [by_hand]
+
+
+def test_form_is_filled_from_readme_or_github(c, monkeypatch):
+    for url in ("/api/admin/projects/parse-readme", "/api/admin/projects/import-github-meta/Repo"):
+        assert c.post(url, json={"markdown": "# a"}).status_code == 401
+    h = login(c)
+    assert c.post("/api/admin/projects/parse-readme", json={"markdown": "# a"}).status_code == 403
+
+    gh = FakeGitHub()
+    gh.add("Repo", "# Depo\n\n[Canlı Demo](https://depo.com)")
+    gh.sites = {"https://depo.com": 200}
+    for name in ("read_readme", "read_repo"):
+        real = getattr(gs, name)
+        monkeypatch.setattr(gs, name, lambda *a, real=real: real(*a, httpx.MockTransport(gh)))
+    card = c.post("/api/admin/projects/parse-readme", json={"markdown": "# Depo\n\n[Canlı Demo](https://depo.com)", "repo_name": "Repo"}, headers=h).json()
+    assert (card["title_tr"], card["demo_url"], card["demo_candidates"]) == ("Depo", "https://depo.com", [{"url": "https://depo.com", "status": "live"}])
+    assert c.post("/api/admin/projects/import-github-meta/Repo", headers=h).json()["readme_markdown"].startswith("# Depo")
+    assert c.post("/api/admin/projects/import-github-meta/Yok", headers=h).status_code == 404
+    assert c.post("/api/admin/projects/import-github-meta/a%20b", headers=h).status_code == 422
+    gh.list_status = 403
+    assert c.post("/api/admin/projects/import-github-meta/Repo", headers=h).status_code == 502
+    assert c.get("/api/admin/projects").json() == []  # hiçbir şey kaydedilmez
+
+
+def test_panel_sections_match_the_form():
+    """Formdaki her bölümü sunucu da tanımalı; yoksa kaydederken 404 döner."""
+    import re
+    from pathlib import Path
+    from app.services import content
+    schema = (Path(__file__).resolve().parents[2] / "src/lib/content/schema.ts").read_text(encoding="utf8")
+    assert set(re.findall(r"^    key: '(\w+)'", schema, re.M)) == content.PUBLIC_KEYS

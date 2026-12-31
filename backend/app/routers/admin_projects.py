@@ -1,9 +1,9 @@
 import asyncio
 import logging
+import re
 from datetime import datetime, timezone
 from typing import List, Optional
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select, update
@@ -26,6 +26,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin/projects", tags=["admin-projects"])
 
 
+def _admin_view(p: ProjectDB, extras: dict) -> ProjectAdmin:
+    return ProjectAdmin(
+        **{c.key: getattr(p, c.key) for c in ProjectDB.__table__.columns if c.key != "tags"},
+        tags=p.tags or [],
+        has_readme=bool(p.readme_markdown and p.readme_markdown.strip()),
+        **content.extra_fields(extras, p.id),
+    )
+
+
+def _clean_lines(lines: Optional[List[str]]) -> List[str]:
+    return [line.strip() for line in lines or [] if line.strip()]
+
+
 @router.get("", response_model=List[ProjectAdmin])
 async def list_admin_projects(
     db: AsyncSession = Depends(get_db),
@@ -36,35 +49,8 @@ async def list_admin_projects(
     result = await db.execute(stmt)
     projects = result.scalars().all()
 
-    admin_projects = []
-    for p in projects:
-        has_readme = bool(p.readme_markdown and p.readme_markdown.strip())
-        admin_projects.append(
-            ProjectAdmin(
-                id=p.id,
-                slug=p.slug,
-                repo_name=p.repo_name,
-                title_tr=p.title_tr,
-                title_en=p.title_en,
-                description_tr=p.description_tr,
-                description_en=p.description_en,
-                category=p.category,
-                tags=p.tags or [],
-                github_url=p.github_url,
-                demo_url=p.demo_url,
-                cover_image_url=p.cover_image_url,
-                stars=p.stars,
-                forks=p.forks,
-                sort_order=p.sort_order,
-                is_published=p.is_published,
-                has_readme=has_readme,
-                readme_markdown=p.readme_markdown,
-                readme_updated_at=p.readme_updated_at,
-                created_at=p.created_at,
-                updated_at=p.updated_at,
-            )
-        )
-    return admin_projects
+    extras = await content.extras(db)
+    return [_admin_view(p, extras) for p in projects]
 
 
 @router.post("", response_model=ProjectAdmin, status_code=status.HTTP_201_CREATED)
@@ -117,35 +103,14 @@ async def create_project(
 
     db.add(project)
     await db.flush()
-    if clean_readme:
+    if clean_readme and not data.readme_from_github:
         await content.set_manual(db, [project.id], True)
+    await content.set_extras(db, project.id, {"features_tr": _clean_lines(data.features_tr), "features_en": _clean_lines(data.features_en), "own": True})
     await db.commit()
     await db.refresh(project)
     logger.info(f"Admin created project: {project.slug} (ID: {project.id})")
 
-    return ProjectAdmin(
-        id=project.id,
-        slug=project.slug,
-        repo_name=project.repo_name,
-        title_tr=project.title_tr,
-        title_en=project.title_en,
-        description_tr=project.description_tr,
-        description_en=project.description_en,
-        category=project.category,
-        tags=project.tags or [],
-        github_url=project.github_url,
-        demo_url=project.demo_url,
-        cover_image_url=project.cover_image_url,
-        stars=project.stars,
-        forks=project.forks,
-        sort_order=project.sort_order,
-        is_published=project.is_published,
-        has_readme=bool(project.readme_markdown),
-        readme_markdown=project.readme_markdown,
-        readme_updated_at=project.readme_updated_at,
-        created_at=project.created_at,
-        updated_at=project.updated_at,
-    )
+    return _admin_view(project, await content.extras(db))
 
 
 @router.get("/github-sync")
@@ -242,6 +207,12 @@ async def update_project(
     if data.is_published is not None:
         project.is_published = data.is_published
 
+    # Maddeler yalnızca tam form kaydında gelir; yayın düğmesi gibi kısmi kayıtlar metinleri sahiplenmez
+    if data.features_tr is not None:
+        await content.set_extras(
+            db, project.id, {"features_tr": _clean_lines(data.features_tr), "features_en": _clean_lines(data.features_en), "own": True}
+        )
+
     now = datetime.now(timezone.utc)
     # README güncellendiyse
     if "readme_markdown" in sent:
@@ -258,29 +229,7 @@ async def update_project(
     await db.refresh(project)
     logger.info(f"Admin updated project: {project.slug} (ID: {project.id})")
 
-    return ProjectAdmin(
-        id=project.id,
-        slug=project.slug,
-        repo_name=project.repo_name,
-        title_tr=project.title_tr,
-        title_en=project.title_en,
-        description_tr=project.description_tr,
-        description_en=project.description_en,
-        category=project.category,
-        tags=project.tags or [],
-        github_url=project.github_url,
-        demo_url=project.demo_url,
-        cover_image_url=project.cover_image_url,
-        stars=project.stars,
-        forks=project.forks,
-        sort_order=project.sort_order,
-        is_published=project.is_published,
-        has_readme=bool(project.readme_markdown),
-        readme_markdown=project.readme_markdown,
-        readme_updated_at=project.readme_updated_at,
-        created_at=project.created_at,
-        updated_at=project.updated_at,
-    )
+    return _admin_view(project, await content.extras(db))
 
 
 class ReadmeSource(BaseModel):
@@ -332,6 +281,7 @@ async def delete_project(
         )
 
     await content.set_manual(db, [project_id], False)
+    await content.set_extras(db, project_id, None)
     await db.delete(project)
     await db.commit()
     logger.info(f"Admin deleted project ID: {project_id}")
@@ -339,48 +289,26 @@ async def delete_project(
 
 
 @router.post("/import-github-meta/{repo_name}")
-async def import_github_meta(
-    repo_name: str,
-    _admin: dict = Depends(require_admin_csrf),
-):
-    """
-    GitHub'dan yalnızca form alanlarını (açıklama, topics, diller, yıldız)
-    tek seferlik doldurmak için yardımcı endpoint. README çekmez.
-    """
-    from app.core.config import settings
-    owner = getattr(settings, "GITHUB_OWNER", "omerabali")
-    url = f"https://api.github.com/repos/{owner}/{repo_name.strip()}"
-    headers = {"User-Agent": "portfolio-admin"}
-    if settings.GITHUB_TOKEN:
-        headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN}"
-
+async def import_github_meta(repo_name: str, _admin: dict = Depends(require_admin_csrf)):
+    """Formu doldurmak için reponun bilgilerini ve README'sini GitHub'dan getirir; hiçbir şey kaydetmez."""
+    name = repo_name.strip()
+    if not re.fullmatch(r"[\w.-]{1,100}", name, re.ASCII):
+        raise HTTPException(status_code=422, detail="Geçersiz repo adı.")
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            res = await client.get(url, headers=headers)
-            if res.status_code == 404:
-                raise HTTPException(status_code=404, detail="GitHub deposu bulunamadı.")
-            if res.status_code != 200:
-                raise HTTPException(
-                    status_code=res.status_code,
-                    detail=f"GitHub API hatası: {res.status_code}",
-                )
-            data = res.json()
+        card = await github_sync.read_repo(name)
+    except RuntimeError as e:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(e))
+    if card is None:
+        raise HTTPException(status_code=404, detail="GitHub deposu bulunamadı.")
+    return card
 
-            # Dilleri çek
-            langs_res = await client.get(f"{url}/languages", headers=headers)
-            languages = list(langs_res.json().keys()) if langs_res.status_code == 200 else []
 
-            return {
-                "repo_name": data.get("name", repo_name),
-                "title": data.get("name", repo_name),
-                "description": data.get("description", ""),
-                "github_url": data.get("html_url", f"https://github.com/{owner}/{repo_name}"),
-                "demo_url": data.get("homepage", None),
-                "stars": data.get("stargazers_count", 0),
-                "forks": data.get("forks_count", 0),
-                "tags": languages or (data.get("topics") or []),
-            }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Meta verisi alınamadı: {str(e)}")
+class ReadmeText(BaseModel):
+    markdown: str
+    repo_name: str = ""
+
+
+@router.post("/parse-readme")
+async def parse_readme(data: ReadmeText, _admin: dict = Depends(require_admin_csrf)):
+    """Yapıştırılan README'den form alanlarını çıkarır; hiçbir şey kaydetmez."""
+    return await github_sync.read_readme(data.markdown, data.repo_name.strip())

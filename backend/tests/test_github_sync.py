@@ -29,7 +29,7 @@ from app.core.database import AsyncSessionLocal, Base, engine  # noqa: E402
 from app.models.db_models import ProjectDB  # noqa: E402
 from app.services import content  # noqa: E402
 from app.services import github_sync as gs  # noqa: E402
-from app.services.readme_meta import extract_description, extract_title, guess_category  # noqa: E402
+from app.services import live_links  # noqa: E402
 
 assert engine.url.get_backend_name() == "sqlite"
 
@@ -39,6 +39,7 @@ class FakeGitHub:
         self.repos, self.readmes, self.broken, self.calls = [], {}, set(), []
         self.list_status = 200
         self.bad_token = False
+        self.sites = {}  # canlı adres -> durum kodu, yönlendirme adresi ya da hata
 
     def add(self, name, readme="", pushed="2026-01-01T00:00:00Z", **extra):
         n = len(self.repos) + 1
@@ -67,6 +68,20 @@ class FakeGitHub:
             return httpx.Response(200, json=self.repos[(page - 1) * 100: page * 100])
         if parts[-1] == "languages":
             return httpx.Response(200, json={"Python": 1, "HTML": 1})
+        if req.url.host == "api.github.com" and parts[0] == "repos" and len(parts) == 3:
+            if self.list_status != 200:
+                return httpx.Response(self.list_status)
+            repo = next((r for r in self.repos if r["name"] == parts[2]), None)
+            return httpx.Response(200, json=repo) if repo else httpx.Response(404)
+        if req.url.host not in ("api.github.com", "raw.githubusercontent.com"):
+            answer = self.sites.get(str(req.url).rstrip("/"))
+            if answer is None:
+                raise httpx.ConnectError("böyle bir adres yok")
+            if isinstance(answer, str):
+                return httpx.Response(307, headers={"location": answer})
+            if answer == 0:
+                raise httpx.ReadTimeout("uyuyor")
+            return httpx.Response(answer)
         return httpx.Response(404)
 
 
@@ -334,12 +349,206 @@ def test_readme_encodings():
     assert gs.decode_readme(b"a\r\nb\x00") == "a\nb"
 
 
-def test_readme_meta():
-    md = "![rozet](x)\n```sh\n# yorum\n```\n# [Ad](u) ✨\n\nDers: Web Programlama, bu satır uzun bir künye satırıdır.\n\nBu uygulama kuaför randevularını tek yerden yönetir ve hatırlatır."
-    assert extract_title(md) == "Ad"
-    assert extract_description(md).startswith("Bu uygulama")
-    assert extract_title(None) is None and extract_description("# a\n\nkısa") is None
-    assert guess_category("PyTorch ile sınıflandırma", ["Python"]) == "ai-ml"
-    assert guess_category("", ["Dart"]) == "mobile"
-    assert guess_category(None, ["TypeScript"]) == "web-cloud"
-    assert guess_category(None, ["Java"]) == "software-algo"
+LINK = "# Uygulama\n\n[Canlı Demo](https://uygulama.vercel.app)\n"
+
+
+def test_live_link_is_found_for_new_and_existing_projects(world):
+    seed()
+    seed(slug="b", repo_name="B", demo_url="https://benim-sitem.com")
+    world.add("Eski", LINK)
+    world.add("B", LINK)
+    world.add("Yeni", "# y", homepage="yeni.com")
+    world.add("Olu", "[Canlı Demo](https://yok.com)")
+    world.add("Sayfa", "# s", has_pages=True)
+    world.sites = {"https://uygulama.vercel.app": 200, "https://yeni.com": 200, "https://someone.github.io/Sayfa": 200, "https://benim-sitem.com": 404}
+    r = sync(world)
+    p = db()
+    assert p["Eski"].demo_url == "https://uygulama.vercel.app"
+    assert p["B"].demo_url == "https://benim-sitem.com"  # panelden yazılmış
+    assert p["Yeni"].demo_url == "https://yeni.com" and p["Olu"].demo_url is None
+    assert p["Sayfa"].demo_url == "https://someone.github.io/Sayfa/"
+    assert (r["linked"], r["dead_links"]) == (["Eski"], ["B"])
+
+
+def test_live_link_follows_github_but_never_the_panels_choice(world):
+    world.add("A", LINK)
+    world.sites = {"https://uygulama.vercel.app": 200, "https://yeni.com": 200}
+    sync(world)
+    # README'de değişti
+    world.readmes["A"], world.repos[0]["pushed_at"] = b"[Live Demo](https://yeni.com)", "2026-02-01T00:00:00Z"
+    sync(world)
+    assert db()["A"].demo_url == "https://yeni.com"
+    # Site geçici olarak kapalı: link kalır
+    world.sites["https://yeni.com"] = 503
+    sync(world)
+    assert db()["A"].demo_url == "https://yeni.com"
+    # Panelden silindi: geri gelmez
+    world.sites["https://yeni.com"] = 200
+    db(lambda rows, s: setattr(rows["A"], "demo_url", None))
+    sync(world)
+    assert db()["A"].demo_url is None
+    # Repo başka bir adrese taşındı: yeni link gelir, README'den kalkınca silinir
+    world.repos[0]["homepage"] = "https://uygulama.vercel.app"
+    sync(world)
+    assert db()["A"].demo_url == "https://uygulama.vercel.app"
+    world.repos[0].update(homepage="", pushed_at="2026-03-01T00:00:00Z")
+    world.readmes["A"] = b"# link yok"
+    sync(world)
+    assert db()["A"].demo_url is None
+
+
+def test_live_link_check():
+    sites = FakeGitHub()
+    sites.sites = {
+        "https://acik.com": 200, "https://yasak.com": 403, "https://uyuyan.com": 0, "https://bozuk.com": 502, "https://yok.com": 404,
+        "https://duvar.vercel.app": "https://vercel.com/login?next=x", "https://tasindi.com": "https://acik.com/", "https://ice.com": "http://localhost:3000",
+        "https://dongu.com": "https://dongu.com/",
+    }
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(sites)) as c:
+            return await live_links.check_all([*sites.sites, "https://hicyok.com"], c, resolve=False)
+    got = asyncio.run(go())
+    assert {k.split("//")[1].split(".")[0] for k, v in got.items() if v == "live"} == {"acik", "yasak", "tasindi", "dongu"}
+    assert {k.split("//")[1].split(".")[0] for k, v in got.items() if v == "unknown"} == {"uyuyan", "bozuk"}
+
+
+def test_own_network_addresses_are_never_opened():
+    assert asyncio.run(live_links._resolves_publicly("localhost")) is False
+
+
+def test_new_project_card_is_filled_from_an_english_readme(world):
+    world.add("cool_app", """<h1 align="center">Cool App</h1>
+<img src="docs/screenshot.png" width="800">
+
+A web application that helps small hotels answer their guests faster.
+
+## Features
+- **Inbox:** reads incoming mail
+- Drafts answers
+""", description="typescript react")
+    sync(world)
+    p = db()["cool_app"]
+    assert (p.title_tr, p.description_tr) == ("Cool App", "A web application that helps small hotels answer their guests faster.")
+    assert p.description_en == p.description_tr
+    assert p.cover_image_url == "https://raw.githubusercontent.com/someone/cool_app/HEAD/docs/screenshot.png"
+
+    async def read():
+        async with AsyncSessionLocal() as s:
+            out = content.extra_fields(await content.extras(s), p.id)
+        await engine.dispose()
+        return out
+    assert asyncio.run(read()) == {"features_tr": ["Inbox: reads incoming mail", "Drafts answers"], "features_en": ["Inbox: reads incoming mail", "Drafts answers"], "own_texts": False}
+
+
+def read_extras(project_id):
+    async def go():
+        async with AsyncSessionLocal() as s:
+            out = content.extra_fields(await content.extras(s), project_id)
+        await engine.dispose()
+        return out
+    return asyncio.run(go())
+
+
+def push(world, readme, day):
+    world.readmes["Otel"], world.repos[0]["pushed_at"] = readme.encode(), f"2026-02-{day:02}T00:00:00Z"
+
+
+FIRST = "# Otel Botu\n\nBu uygulama otel misafirlerinin e-postalarını okuyup yanıt taslağı hazırlar.\n\n## Özellikler\n- E-posta okuma\n- Taslak yazma\n"
+SECOND = "# Otel Asistanı\n\nBu uygulama misafir mesajlarını tek ekranda toplar ve saniyeler içinde yanıtlar.\n\n## Özellikler\n- Tek gelen kutusu\n- Hazır yanıtlar\n"
+
+
+def test_empty_repo_waits_and_card_follows_the_readme(world):
+    world.add("Otel", None, size=0)
+    sync(world)
+    assert db() == {}  # içi boş repo siteye çıkmaz
+    # Önce README'siz kod gelir, README sonradan yazılır
+    world.repos[0].update(size=12, pushed_at="2026-01-15T00:00:00Z")
+    sync(world)
+    p = db()["Otel"]
+    assert (p.title_tr, p.description_tr) == ("Otel", None)
+    push(world, FIRST, 1)
+    sync(world)
+    p = db()["Otel"]
+    assert p.title_tr == "Otel Botu" and p.description_tr.startswith("Bu uygulama otel")
+    assert read_extras(p.id)["features_tr"] == ["E-posta okuma", "Taslak yazma"]
+    # Panelde değiştirilen alan kalır, diğerleri README'yi izler
+    db(lambda rows, s: setattr(rows["Otel"], "title_tr", "Benim adım"))
+    push(world, SECOND, 2)
+    sync(world)
+    p = db()["Otel"]
+    assert p.title_tr == "Benim adım" and p.description_tr.startswith("Bu uygulama misafir")
+    # README repodan silinirse kart ve README son haliyle kalır
+    del world.readmes["Otel"]
+    world.repos[0]["pushed_at"] = "2026-02-02T12:00:00Z"
+    sync(world)
+    q = db()["Otel"]
+    assert (q.title_tr, q.description_tr, q.readme_markdown) == (p.title_tr, p.description_tr, SECOND)
+    # Panelden kaydedilen projenin metinlerine bir daha dokunulmaz, README'si güncellenir
+    db(lambda rows, s: content.set_extras(s, p.id, {"features_tr": ["benim"], "features_en": [], "own": True}))
+    push(world, FIRST, 3)
+    sync(world)
+    q = db()["Otel"]
+    assert (q.title_tr, q.description_tr) == ("Benim adım", p.description_tr) and q.readme_markdown == FIRST
+    assert read_extras(p.id)["features_tr"] == ["benim"]
+
+
+def test_card_never_changes_for_projects_that_were_already_on_the_site(world):
+    seed(readme_markdown="# eski")
+    world.add("Eski", FIRST)
+    sync(world)
+    world.readmes["Eski"], world.repos[0]["pushed_at"] = SECOND.encode(), "2026-03-01T00:00:00Z"
+    sync(world)
+    p = db()["Eski"]
+    assert (p.title_tr, p.description_tr, p.tags) == ("Benim başlığım", "Benim açıklamam", ["A"])
+    assert p.readme_markdown == SECOND
+
+
+def test_panel_form_is_filled_from_github(world):
+    world.add("Otel", FIRST + "\n[Canlı Demo](https://otel.vercel.app) [Yedek](https://otel.com)", homepage="https://duvar.vercel.app")
+    world.sites = {"https://duvar.vercel.app": "https://vercel.com/login", "https://otel.vercel.app": 200}
+
+    async def go(name):
+        return await gs.read_repo(name, httpx.MockTransport(world))
+    card = asyncio.run(go("Otel"))
+    assert card["demo_url"] == "https://otel.vercel.app"
+    assert card["demo_candidates"][0] == {"url": "https://duvar.vercel.app", "status": "dead"}
+    assert (card["title_tr"], card["repo_name"], card["features_tr"]) == ("Otel Botu", "Otel", ["E-posta okuma", "Taslak yazma"])
+    assert card["readme_markdown"].startswith("# Otel Botu")
+    assert asyncio.run(go("yok")) is None
+    world.list_status = 403
+    with pytest.raises(RuntimeError):
+        asyncio.run(go("Otel"))
+
+
+def test_pasted_readme_fills_the_form(world):
+    world.sites = {"https://otel.vercel.app": 200}
+
+    async def go(md):
+        return await gs.read_readme(md, "Otel", httpx.MockTransport(world))
+    card = asyncio.run(go("[Canlı Demo](https://otel.vercel.app)\n\n" + FIRST))
+    assert (card["title_tr"], card["demo_url"]) == ("Otel Botu", "https://otel.vercel.app")
+    assert asyncio.run(go("sadece bir not"))["title_tr"] is None
+
+
+def test_account_comes_from_the_github_link_in_the_panel(world):
+    world.add("Bir", "# bir")
+    sync(world)
+    assert f"/users/{settings.GITHUB_OWNER}/repos" in world.calls[0]
+    # Hesabın adı değişti: repo numaraları aynı
+    put("contact", {"fields": {"site.github": "https://github.com/yeni-ad/"}})
+    world.calls.clear()
+    world.repos[0]["pushed_at"] = "2026-04-01T00:00:00Z"
+    assert sync(world)["ok"]
+    assert "/users/yeni-ad/repos" in world.calls[0] and any("/yeni-ad/Bir/" in u for u in world.calls)
+    # Link yanlış yazıldı: başkasının repoları siteye girmez
+    world.repos[0].update(id=999, name="Yabanci")
+    r = sync(world)
+    assert (r["ok"], list(db())) == (False, ["Bir"]) and "GitHub adresini düzelt" in r["error"]
+    world.list_status = 404
+    assert "diye bir hesap yok" in sync(world)["error"]
+    # Hesap adresi olmayan link: sunucu ayarındaki hesap
+    put("contact", {"fields": {"site.github": "https://github.com/yeni-ad/repo"}})
+    world.calls.clear()
+    sync(world)
+    assert f"/users/{settings.GITHUB_OWNER}/repos" in world.calls[0]

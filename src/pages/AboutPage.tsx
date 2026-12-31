@@ -20,14 +20,7 @@ import { useTranslation } from '../lib/i18n/LanguageContext';
 const SKILL_ICONS = [Brain, Smartphone, Server, Sparkles, Compass, Database];
 
 export const AboutPage: React.FC = () => {
-  const { t, site, language } = useTranslation();
-
-  const verifiedBadge =
-    language === 'en'
-      ? 'Verified Training'
-      : language === 'de'
-        ? 'Verifizierter Nachweis'
-        : 'Doğrulanmış Eğitim';
+  const { t, site } = useTranslation();
 
   return (
     <div className="shell py-10 md:py-14">
@@ -39,18 +32,17 @@ export const AboutPage: React.FC = () => {
           <div className="sticky top-24 neo-card flex flex-col items-center p-8 text-center">
             {/* Profil Avatarı & Çevrimiçi Noktası */}
             <div className="relative mb-5 flex h-36 w-36 items-center justify-center overflow-hidden rounded-3xl border-2 border-rule bg-linear-to-b from-surface to-paper-sunk shadow-lg group">
-              <picture>
-                <source srcSet="/profile-avatar.webp" type="image/webp" />
+              {site.avatar && (
                 <img
-                  src="/profile-avatar-sm.png"
-                  alt="Ömer Abalı Profil Fotoğrafı"
+                  src={fileUrl(site.avatar)}
+                  alt={site.name}
                   width={640}
                   height={640}
                   decoding="async"
                   loading="eager"
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
-              </picture>
+              )}
               <span
                 className="absolute right-2 bottom-2 h-4 w-4 rounded-full border-2 border-surface bg-positive ring-2 ring-positive/30"
                 title={t.hero.statusBadge}
@@ -118,24 +110,24 @@ export const AboutPage: React.FC = () => {
               </div>
 
               <div className="mt-6 space-y-4 text-sm leading-relaxed text-ink-2">
-                <p>{t.about.bioP1}</p>
-                <p>{t.about.bioP2}</p>
-                <p>{t.about.bioP3}</p>
+                {t.about.bioP1 && <p>{t.about.bioP1}</p>}
+                {t.about.bioP2 && <p>{t.about.bioP2}</p>}
+                {t.about.bioP3 && <p>{t.about.bioP3}</p>}
               </div>
 
               {/* Vurgulu Alıntı Kutusu */}
-              <div className="mt-8 rounded-2xl border border-rule-strong bg-linear-to-r from-surface to-paper-sunk p-5 text-ink shadow-xs">
+              {t.about.quote && (<div className="mt-8 rounded-2xl border border-rule-strong bg-linear-to-r from-surface to-paper-sunk p-5 text-ink shadow-xs">
                 <p className="font-display text-sm font-semibold italic text-ink">
                   &ldquo;{t.about.quote}&rdquo;
                 </p>
-              </div>
+              </div>)}
             </Reveal>
           </section>
 
           {/* ===============================================================
               2. BÖLÜM: YETENEKLER
           =============================================================== */}
-          {t.about.skillCategories.length > 0 && (
+          {site.showSkills === 'on' && t.about.skillCategories.length > 0 && (
             <section className="flex flex-col gap-5">
               <Reveal>
                 <div className="flex items-center gap-3">
@@ -185,7 +177,7 @@ export const AboutPage: React.FC = () => {
           {/* ===============================================================
               3. BÖLÜM: EĞİTİM
           =============================================================== */}
-          {t.about.educationItems.length > 0 && (
+          {site.showEducation === 'on' && t.about.educationItems.length > 0 && (
             <section className="flex flex-col gap-5">
               <Reveal>
                 <div className="flex items-center gap-3">
@@ -237,7 +229,7 @@ export const AboutPage: React.FC = () => {
           {/* ===============================================================
               4. BÖLÜM: SERTİFİKALAR & EĞİTİMLER (CV Doğrulanmış 7 Sertifika)
           =============================================================== */}
-          {t.about.certificateItems.length > 0 && (
+          {site.showCertificates === 'on' && t.about.certificateItems.length > 0 && (
             <section className="flex flex-col gap-5">
               <Reveal>
                 <div className="flex items-center gap-3">
@@ -278,7 +270,7 @@ export const AboutPage: React.FC = () => {
                         <div className="mt-4 flex items-center justify-between gap-3 border-t border-rule pt-3 text-[11px]">
                           <span className="flex items-center gap-1 font-medium text-positive">
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            {verifiedBadge}
+                            {t.about.verifiedBadge}
                           </span>
                           {cert.file ? (
                             <a

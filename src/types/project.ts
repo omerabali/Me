@@ -22,6 +22,10 @@ export interface Project {
   tech_stack: string[];
   tags?: string[];
   features?: string[];
+  features_tr?: string[];
+  features_en?: string[];
+  /** Metinler panelden kaydedildi; koddaki hazır metinler kullanılmaz */
+  own_texts?: boolean;
   category: string;
   languages?: Record<string, number>;
   github_url: string;
@@ -66,6 +70,9 @@ export interface AdminProject {
   description_en: string | null;
   category: string;
   tags: string[];
+  features_tr: string[];
+  features_en: string[];
+  own_texts: boolean;
   github_url: string;
   demo_url: string | null;
   cover_image_url: string | null;

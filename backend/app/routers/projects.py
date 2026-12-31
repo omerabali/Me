@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.db_models import ProjectDB
 from app.models.schemas import ProjectDetailPublic, ProjectPublic
-from app.services import github_sync
+from app.services import content, github_sync
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,7 @@ async def list_published_projects(
     )
     result = await db.execute(stmt)
     projects = result.scalars().all()
+    extras = await content.extras(db)
 
     response.headers["Cache-Control"] = "public, max-age=60"
 
@@ -59,6 +60,7 @@ async def list_published_projects(
                 has_readme=has_readme,
                 sort_order=p.sort_order,
                 updated_at=p.updated_at,
+                **content.extra_fields(extras, p.id),
             )
         )
 
@@ -110,4 +112,5 @@ async def get_project_detail(
         updated_at=p.updated_at,
         readme_markdown=p.readme_markdown,
         readme_updated_at=p.readme_updated_at,
+        **content.extra_fields(await content.extras(db), p.id),
     )

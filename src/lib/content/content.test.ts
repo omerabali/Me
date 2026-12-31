@@ -35,10 +35,19 @@ describe('panel içeriği', () => {
     }
   });
 
+  it('göster / gizle ve kategoriler', () => {
+    const { site } = buildSite({ visibility: { fields: { 'site.showWhy': 'off', 'site.showIntro': 'bozuk' } } }, 'tr');
+    expect([site.showWhy, site.showIntro, site.showFeatured]).toEqual(['off', 'on', 'on']);
+    const added = { ...emptyItem(section('categories')), title: { tr: 'Oyun', en: '' } };
+    const en = buildSite({ categories: { items: [added] } }, 'en').t.categories;
+    expect(en).toEqual([{ id: (added as Record<string, unknown>).id, title: 'Oyun' }]);
+    expect((added as Record<string, unknown>).id).toMatch(/^ozel-/);
+  });
+
   it('formdaki her alan koddaki bir içeriğe karşılık gelir', () => {
     for (const s of SECTIONS) {
       const doc = defaultDoc(s);
-      for (const [path, v] of Object.entries(doc.fields)) expect(typeof v === 'string' ? v : (v as { tr: string }).tr, `${s.key} ${path}`).not.toHaveLength(0);
+      for (const [path, v] of Object.entries(doc.fields)) if (path !== 'site.logo') expect(typeof v === 'string' ? v : (v as { tr: string }).tr, `${s.key} ${path}`).not.toHaveLength(0);
       if (s.list && s.key !== 'featured') for (const f of s.list.fields) expect(JSON.stringify(doc.items[0][f.path]), `${s.key} ${f.path}`).not.toMatch(/^(""|\{"tr":(""|\[\]))/);
     }
   });

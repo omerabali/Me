@@ -4,7 +4,12 @@ GitHub -> veritabanı eşitlemesi (günde bir kez).
 - Tetikleme: gün değişince siteye gelen ilk proje isteği. Ziyaretçi yoksa .github/workflows/github-sync.yml aynı isteği atar.
 - README'ler raw.githubusercontent.com'dan alınır; GitHub API'sinin saatlik sınırına (anahtarsız 60) sayılmaz.
 - README alınamazsa sitedeki olduğu gibi kalır, sonraki eşitlemede yeniden denenir. Üzerine asla boş yazılmaz.
-- Mevcut projenin başlığına, açıklamasına, etiketlerine, sırasına ve yayın durumuna dokunulmaz.
+- Mevcut projenin başlığına, açıklamasına, etiketlerine, sırasına ve yayın durumuna dokunulmaz. Eşitlemenin kendi eklediği
+  projelerde README değişince kart da yenilenir; panelde değiştirilmiş alan ve panelden kaydedilmiş proje hariç.
+- İçi boş repo, ilk dosyası gelene kadar siteye eklenmez.
+- Hesap, panelde yazan GitHub adresinden okunur (content.github_owner). Bilinen repoların hiçbiri o hesapta yoksa eşitlenmez.
+- Canlı link her gün README'den, GitHub'daki "Website" alanından ve GitHub Pages'ten bulunur, açılıp denenir (live_links.py).
+  Panelden yazılan veya silinen link değiştirilmez: yalnızca boş olan ya da eşitlemenin kendi koyduğu link güncellenir.
 - README'si elle yönetilen projelere (content.MANUAL_KEY) dokunulmaz; panelde README boşaltılırsa yeniden GitHub'dan dolar.
 - Otomatik eşitleme ve yeni repoların yayın durumu panelden ayarlanır (content.GITHUB_KEY).
 """
@@ -22,8 +27,8 @@ from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.text import normalize_markdown, slugify
 from app.models.db_models import ProjectDB, SiteMetricDB
-from app.services import content
-from app.services.readme_meta import extract_description, extract_title, guess_category
+from app.services import content, live_links
+from app.services.readme_meta import ReadmeMeta, extract, find_demo_urls, normalize_url, pretty_repo_name
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +39,8 @@ LEASE = timedelta(minutes=10)
 RETRY_AFTER = timedelta(minutes=30)
 # Bir seferde bundan fazla repo ortadan kaybolursa GitHub'ın yanıtına güvenilmez, hiçbiri gizlenmez
 MAX_VANISHED = 5
+# Eşitlemenin eklediği projede README'den gelen alanlar
+CARD_FIELDS = ("title_tr", "description_tr", "description_en", "category", "tags", "cover_image_url")
 
 _EPOCH = datetime(2000, 1, 1, tzinfo=timezone.utc)
 _next_check = _EPOCH
@@ -42,6 +49,10 @@ _tasks: set = set()
 
 class SyncBusy(Exception):
     """Başka bir eşitleme sürüyor."""
+
+
+class WrongAccount(Exception):
+    """Paneldeki GitHub adresi projelerin geldiği hesabı göstermiyor."""
 
 
 def _now() -> datetime:
@@ -100,11 +111,13 @@ async def _api(client: httpx.AsyncClient, path: str, accept: str = "application/
     return await _get(client, API + path, params=params, headers=headers)
 
 
-async def _fetch_repos(client: httpx.AsyncClient) -> List[Dict[str, Any]]:
+async def _fetch_repos(client: httpx.AsyncClient, owner: str) -> List[Dict[str, Any]]:
     repos: List[Dict[str, Any]] = []
     page = 1
     while True:
-        res = await _api(client, f"/users/{settings.GITHUB_OWNER}/repos", type="owner", per_page=100, page=page)
+        res = await _api(client, f"/users/{owner}/repos", type="owner", per_page=100, page=page)
+        if res.status_code == 404:
+            raise WrongAccount(f"GitHub'da {owner} diye bir hesap yok. İletişim bölümündeki GitHub adresini düzelt.")
         res.raise_for_status()
         batch = res.json()
         repos += batch
@@ -117,13 +130,13 @@ async def _fetch_repos(client: httpx.AsyncClient) -> List[Dict[str, Any]]:
     return repos
 
 
-async def _fetch_readme(client: httpx.AsyncClient, repo: str) -> Tuple[bool, Optional[str]]:
+async def _fetch_readme(client: httpx.AsyncClient, owner: str, repo: str) -> Tuple[bool, Optional[str]]:
     """(alındı_mı, metin). Repoda README yoksa (True, None), ağ veya sınır hatasında (False, None)."""
     try:
-        res = await _get(client, f"{RAW}/{settings.GITHUB_OWNER}/{repo}/HEAD/README.md")
+        res = await _get(client, f"{RAW}/{owner}/{repo}/HEAD/README.md")
         if res.status_code == 404:
             # readme.md, README.rst, docs/README.md... adını GitHub'a sor
-            res = await _api(client, f"/repos/{settings.GITHUB_OWNER}/{repo}/readme", accept="application/vnd.github.raw+json")
+            res = await _api(client, f"/repos/{owner}/{repo}/readme", accept="application/vnd.github.raw+json")
             if res.status_code == 404:
                 return True, None
         if res.status_code != 200:
@@ -136,9 +149,9 @@ async def _fetch_readme(client: httpx.AsyncClient, repo: str) -> Tuple[bool, Opt
         return False, None
 
 
-async def _fetch_languages(client: httpx.AsyncClient, repo: Dict[str, Any]) -> List[str]:
+async def _fetch_languages(client: httpx.AsyncClient, owner: str, repo: Dict[str, Any]) -> List[str]:
     try:
-        res = await _api(client, f"/repos/{settings.GITHUB_OWNER}/{repo['name']}/languages")
+        res = await _api(client, f"/repos/{owner}/{repo['name']}/languages")
         if res.status_code == 200:
             return list(res.json())
     except httpx.HTTPError:
@@ -226,7 +239,7 @@ def _saved_after_push(row: ProjectDB, repo: Dict[str, Any]) -> bool:
     if saved is None:
         return False
     saved = saved if saved.tzinfo else saved.replace(tzinfo=timezone.utc)
-    return saved > datetime.fromisoformat(repo["pushed_at"].replace("Z", "+00:00"))
+    return saved > datetime.fromisoformat((repo["pushed_at"] or repo["created_at"]).replace("Z", "+00:00"))
 
 
 def _free_slug(name: str, used: set) -> str:
@@ -238,17 +251,51 @@ def _free_slug(name: str, used: set) -> str:
     return slug
 
 
-def _new_project(repo: Dict[str, Any], readme: Optional[str], languages: List[str], slug: str, order: int, published: bool) -> ProjectDB:
+def _owner_of(repo: Dict[str, Any]) -> str:
+    return repo["html_url"].split("/")[3]
+
+
+def _meta(repo: Dict[str, Any], readme: Optional[str], languages: List[str]) -> ReadmeMeta:
+    return extract(readme, repo["name"], _owner_of(repo), repo.get("homepage"), languages, bool(repo.get("has_pages")))
+
+
+def _description(repo: Dict[str, Any], meta: ReadmeMeta) -> Optional[str]:
+    """GitHub'daki açıklama çoğu repoda "typescript react" gibi bir nottur; cümle değilse README'dekine öncelik verilir."""
+    short = (repo.get("description") or "").strip()
+    return short if len(short) >= 60 else meta.description or short or None
+
+
+def card_from_readme(repo: Dict[str, Any], readme: Optional[str], languages: List[str]) -> Dict[str, Any]:
+    """Repo ve README'den proje formunun alanları (canlı link hariç)."""
+    meta = _meta(repo, readme, languages)
+    description = _description(repo, meta)
+    tags = list(dict.fromkeys(meta.tags + (repo.get("topics") or [])))[:12]
+    return {
+        "title_tr": meta.title or pretty_repo_name(repo["name"]),
+        "description_tr": description,
+        "description_en": description if meta.english and description == meta.description else None,
+        "category": meta.category,
+        "tags": tags or languages[:12],
+        "cover_image_url": meta.images[0] if meta.images else None,
+        "features_tr": meta.features,
+        "features_en": meta.features if meta.english else [],
+        "demo_candidates": meta.demo_urls,
+    }
+
+
+def _new_project(repo: Dict[str, Any], readme: Optional[str], card: Dict[str, Any], demo: Optional[str], slug: str, order: int, published: bool) -> ProjectDB:
     now = _now()
     return ProjectDB(
         slug=slug,
         repo_name=repo["name"],
-        title_tr=extract_title(readme) or repo["name"],
-        description_tr=(repo.get("description") or "").strip() or extract_description(readme),
-        category=guess_category(readme, languages),
-        tags=languages[:12] or (repo.get("topics") or [])[:12],
+        title_tr=card["title_tr"],
+        description_tr=card["description_tr"],
+        description_en=card["description_en"],
+        category=card["category"],
+        tags=card["tags"],
+        cover_image_url=card["cover_image_url"],
         github_url=repo["html_url"],
-        demo_url=(repo.get("homepage") or "").strip()[:500] or None,
+        demo_url=demo,
         stars=repo["stargazers_count"],
         forks=repo["forks_count"],
         sort_order=order,
@@ -260,39 +307,104 @@ def _new_project(repo: Dict[str, Any], readme: Optional[str], languages: List[st
     )
 
 
+def _refresh_card(row: ProjectDB, auto: Dict[str, Any], card: Dict[str, Any]) -> Dict[str, Any]:
+    """Panelde değiştirilmemiş alanları yeni README'ye göre günceller; eşitlemenin son yazdığı değerleri döndürür."""
+    written = {
+        field: card[field]
+        for field in CARD_FIELDS
+        # README'den kalkan bilgi yüzünden kart boşalmasın; İngilizcesi yoksa Türkçesi görünür
+        if getattr(row, field) == auto.get(field) and (card[field] or field == "description_en")
+    }
+    for field, value in written.items():
+        setattr(row, field, value)
+    return {**auto, **written}
+
+
+def _demo_plan(repo: Dict[str, Any], entry: Optional[Dict[str, Any]], row: Optional[ProjectDB], readme: Optional[str]) -> List[str]:
+    """Bu projeye konabilecek canlı link adayları; link panelden yönetiliyorsa boş."""
+    current, auto = (row.demo_url if row else None), (entry or {}).get("auto_demo")
+    if row is not None and current and current != auto and normalize_url(current) != normalize_url(repo.get("homepage")):
+        return []
+    return find_demo_urls(readme, repo["name"], _owner_of(repo), repo.get("homepage"), bool(repo.get("has_pages")))
+
+
+def _apply_demo(row: ProjectDB, auto: Optional[str], candidates: List[str], statuses: Dict[str, live_links.Status]) -> Optional[str]:
+    """Linki günceller, eşitlemenin son koyduğu linki döndürür."""
+    current = row.demo_url or None
+    if not candidates:
+        if auto and current == auto:  # link GitHub'dan da README'den de kaldırılmış
+            row.demo_url = None
+            return None
+        return auto
+    found = live_links.best(candidates, statuses)
+    if found is None or found == current:
+        return found or auto
+    if current is None and found == auto:  # panelden silinmiş
+        return auto
+    if current in candidates and statuses.get(current) == "unknown" and statuses[found] != "live":
+        return auto
+    row.demo_url = found
+    return found
+
+
 async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTransport] = None) -> Dict[str, Any]:
     entries: Dict[str, Dict[str, Any]] = dict(state.get("repos") or {})
 
     async with AsyncSessionLocal() as db:
         rows = list((await db.execute(select(ProjectDB))).scalars())
         manual = await content.manual_ids(db)
+        owner = await content.github_owner(db)
 
     # Ağ işi bitene kadar veritabanına yazılmaz
     async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, transport=transport, headers={"User-Agent": "portfolio-sync"}) as client:
-        repos = await _fetch_repos(client)
+        repos = await _fetch_repos(client, owner)
+        if entries and not any(str(r["id"]) in entries for r in repos):
+            # Adres yanlış yazılmışsa başkasının repoları siteye dolmasın; hesabın adı değişince repo numaraları aynı kalır
+            raise WrongAccount(f"{owner} hesabında sitedeki projelerin hiçbiri yok. İletişim bölümündeki GitHub adresini düzelt.")
         limit = asyncio.Semaphore(6)
 
         async def load(repo):
             entry = entries.get(str(repo["id"]))
             row = _find_row(repo, entry, rows)
+            needed = _needs_readme(repo, entry, row, manual)
+            is_auto = (entry is None and row is None) or bool(entry and entry.get("auto_card"))
             async with limit:
-                readme = await _fetch_readme(client, repo["name"]) if _needs_readme(repo, entry, row, manual) else None
-                languages = await _fetch_languages(client, repo) if entry is None and row is None else []
+                readme = await _fetch_readme(client, owner, repo["name"]) if needed else None
+                languages = await _fetch_languages(client, owner, repo) if needed and is_auto else []
             return readme, languages
 
         loaded = await asyncio.gather(*(load(r) for r in repos))
+
+        # Sitede duran linkler de denenir; açılmayanlar panelde listelenir
+        def plan() -> Dict[str, List[str]]:
+            out = {}
+            for repo, (fetched, _) in zip(repos, loaded):
+                entry = entries.get(str(repo["id"]))
+                row = _find_row(repo, entry, rows)
+                if row is None and entry is not None:
+                    continue
+                by_hand = row is not None and row.id in manual
+                readme = fetched[1] if fetched and fetched[1] and not by_hand else row.readme_markdown if row else None
+                out[str(repo["id"])] = _demo_plan(repo, entry, row, readme)
+            return out
+
+        demo_plans = await asyncio.to_thread(plan)
+        to_check = [u for urls in demo_plans.values() for u in urls] + [r.demo_url for r in rows if r.demo_url and r.is_published]
+        statuses = await live_links.check_all(to_check, client, resolve=transport is None)
 
     added: List[str] = []
     updated: List[str] = []
     kept: List[str] = []
     failed: List[str] = []
     hidden: List[str] = []
+    linked: List[str] = []
 
     async with AsyncSessionLocal() as db:
         # Bu sırada panelden yapılan değişiklikleri ezmemek için satırlar yeniden okunur
         rows = list((await db.execute(select(ProjectDB))).scalars())
         manual = await content.manual_ids(db)
         publish_new = (await content.github_settings(db))["new_repos"] == "publish"
+        extras = await content.extras(db)
         used = {r.slug for r in rows}
         order = max((r.sort_order or 0 for r in rows), default=0)
 
@@ -309,12 +421,24 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
                 if not ok:
                     failed.append(repo["name"])  # README'siz yayınlama, sonra yeniden dene
                     continue
+                if readme is None and repo.get("size") == 0:
+                    continue  # içi boş repo
                 order += 1
-                row = _new_project(repo, readme, languages, _free_slug(repo["name"], used), order, publish_new)
+                card = card_from_readme(repo, readme, languages)
+                demo = live_links.best(demo_plans.get(key, []), statuses)
+                row = _new_project(repo, readme, card, demo, _free_slug(repo["name"], used), order, publish_new)
                 db.add(row)
                 await db.flush()
+                if card["features_tr"]:
+                    await content.set_extras(db, row.id, {"features_tr": card["features_tr"], "features_en": card["features_en"]})
                 added.append(repo["name"])
-                entries[key] = {"project_id": row.id, "pushed_at": repo["pushed_at"], "readme_sha": _sha(readme)}
+                entries[key] = {
+                    "project_id": row.id,
+                    "pushed_at": repo["pushed_at"],
+                    "readme_sha": _sha(readme),
+                    "auto_demo": demo,
+                    "auto_card": {field: card[field] for field in CARD_FIELDS},
+                }
                 continue
 
             row.repo_name = repo["name"]
@@ -322,11 +446,29 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
             row.stars = repo["stargazers_count"]
             row.forks = repo["forks_count"]
 
+            before = row.demo_url
+            auto_demo = (entry or {}).get("auto_demo")
+            # Ağ işi sürerken panelden değiştirilmiş link ezilmez
+            if key in demo_plans and (before or None) in (None, auto_demo, *demo_plans[key]):
+                auto_demo = _apply_demo(row, auto_demo, demo_plans[key], statuses)
+                if row.demo_url != before and row.demo_url:
+                    linked.append(repo["name"])
+            if entry is not None:
+                entry = entries[key] = {**entry, "auto_demo": auto_demo}
+
             if fetched is None:
                 continue
             if not ok:
                 failed.append(repo["name"])
                 continue
+
+            auto_card = (entry or {}).get("auto_card")
+            # README kaldırıldıysa kart son haliyle kalır
+            if auto_card and (readme or not row.readme_markdown) and row.id not in manual and not content.extra_fields(extras, row.id)["own_texts"]:
+                card = card_from_readme(repo, readme, languages)
+                auto_card = _refresh_card(row, auto_card, card)
+                if card["features_tr"]:
+                    await content.set_extras(db, row.id, {"features_tr": card["features_tr"], "features_en": card["features_en"]})
 
             last_sha = entry["readme_sha"] if entry else _sha(readme)
             by_hand = row.id in manual
@@ -348,7 +490,9 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
                     row.readme_updated_at = row.updated_at = _now()
                     updated.append(repo["name"])
                 last_sha = _sha(readme)
-            entries[key] = {"project_id": row.id, "pushed_at": repo["pushed_at"], "readme_sha": last_sha}
+            entries[key] = {"project_id": row.id, "pushed_at": repo["pushed_at"], "readme_sha": last_sha, "auto_demo": auto_demo}
+            if auto_card:
+                entries[key]["auto_card"] = auto_card
 
         # GitHub'da silinen veya gizlenen repolar yayından kalkar (silinmez, panelde taslak olur)
         current = {str(r["id"]) for r in repos}
@@ -373,6 +517,8 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
             "kept": kept,
             "failed": failed,
             "hidden": hidden,
+            "linked": linked,
+            "dead_links": sorted(r.repo_name for r in rows if r.is_published and r.demo_url and statuses.get(r.demo_url) == "dead"),
         }
         # Aynı işlemde kaydedilir: projeler yazılıp durum yazılmadan kalmaz
         await _finish(db, {"repos": entries, "last": result}, now + RETRY_AFTER if failed else _next_midnight(now))
@@ -390,20 +536,68 @@ async def sync_now(force: bool = False, transport: Optional[httpx.AsyncBaseTrans
     except Exception as e:
         logger.exception("GitHub eşitlemesi başarısız; sitedeki projeler olduğu gibi kaldı.")
         limited = isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (403, 429)
-        reason = "GitHub istek sınırı doldu." if limited else "GitHub'a ulaşılamadı veya beklenmeyen bir hata oluştu."
+        reason = str(e) if isinstance(e, WrongAccount) else "GitHub istek sınırı doldu." if limited else "GitHub'a ulaşılamadı veya beklenmeyen bir hata oluştu."
         result = {"finished_at": _now().isoformat(), "ok": False, "error": reason}
         async with AsyncSessionLocal() as db:
             await _finish(db, {**state, "last": result}, _now() + RETRY_AFTER)
         return result
 
 
+async def _owner() -> str:
+    async with AsyncSessionLocal() as db:
+        return await content.github_owner(db)
+
+
 async def pull_readme(row: ProjectDB, transport: Optional[httpx.AsyncBaseTransport] = None) -> Optional[str]:
     """Tek projenin README'sini GitHub'dan getirir. Alınamazsa RuntimeError, repoda README yoksa None."""
     async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, transport=transport, headers={"User-Agent": "portfolio-sync"}) as client:
-        ok, readme = await _fetch_readme(client, row.repo_name)
+        ok, readme = await _fetch_readme(client, await _owner(), row.repo_name)
     if not ok:
         raise RuntimeError("README alınamadı")
     return readme
+
+
+async def read_repo(name: str, transport: Optional[httpx.AsyncBaseTransport] = None) -> Optional[Dict[str, Any]]:
+    """Panel formu için tek reponun bilgileri; repo yoksa None, GitHub yanıt vermezse RuntimeError."""
+    owner = await _owner()
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, transport=transport, headers={"User-Agent": "portfolio-sync"}) as client:
+        try:
+            res = await _api(client, f"/repos/{owner}/{name}")
+        except httpx.HTTPError as e:
+            raise RuntimeError("GitHub'a ulaşılamadı.") from e
+        if res.status_code == 404:
+            return None
+        if res.status_code != 200:
+            raise RuntimeError("GitHub istek sınırı doldu, birazdan tekrar deneyin." if res.status_code in (403, 429) else "GitHub yanıt vermedi.")
+        repo = res.json()
+        (_, readme), languages = await asyncio.gather(_fetch_readme(client, owner, repo["name"]), _fetch_languages(client, owner, repo))
+        card = card_from_readme(repo, readme, languages)
+        statuses = await live_links.check_all(card["demo_candidates"], client, resolve=transport is None)
+    return {
+        **card,
+        "demo_url": live_links.best(card["demo_candidates"], statuses),
+        "demo_candidates": [{"url": u, "status": statuses[u]} for u in card["demo_candidates"]],
+        "repo_name": repo["name"],
+        "github_url": repo["html_url"],
+        "stars": repo["stargazers_count"],
+        "forks": repo["forks_count"],
+        "readme_markdown": readme,
+    }
+
+
+async def read_readme(markdown: str, repo_name: str, transport: Optional[httpx.AsyncBaseTransport] = None) -> Dict[str, Any]:
+    """Panele yapıştırılan README'den form alanları."""
+    repo = {"name": repo_name, "html_url": f"https://github.com/{await _owner()}/{repo_name}"}
+    card = await asyncio.to_thread(card_from_readme, repo, markdown, [])
+    if not extract(markdown).title:
+        card["title_tr"] = None
+    async with httpx.AsyncClient(transport=transport, headers={"User-Agent": "portfolio-sync"}) as client:
+        statuses = await live_links.check_all(card["demo_candidates"], client, resolve=transport is None)
+    return {
+        **card,
+        "demo_url": live_links.best(card["demo_candidates"], statuses),
+        "demo_candidates": [{"url": u, "status": statuses[u]} for u in card["demo_candidates"]],
+    }
 
 
 async def last_result() -> Optional[Dict[str, Any]]:

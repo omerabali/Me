@@ -19,10 +19,14 @@ class ProjectBase(BaseModel):
     forks: int = 0
     sort_order: int = 0
     is_published: bool = True
+    features_tr: List[str] = Field(default_factory=list)
+    features_en: List[str] = Field(default_factory=list)
 
 
 class ProjectCreate(ProjectBase):
     readme_markdown: Optional[str] = None
+    # README panele GitHub'dan geldi; günlük eşitleme güncellemeye devam eder
+    readme_from_github: bool = False
 
 
 class ProjectUpdate(BaseModel):
@@ -42,6 +46,8 @@ class ProjectUpdate(BaseModel):
     sort_order: Optional[int] = None
     is_published: Optional[bool] = None
     readme_markdown: Optional[str] = None
+    features_tr: Optional[List[str]] = None
+    features_en: Optional[List[str]] = None
 
 
 # Public Project List (README gövdesi yok, has_readme var)
@@ -63,6 +69,9 @@ class ProjectPublic(BaseModel):
     has_readme: bool = False
     sort_order: int = 0
     updated_at: datetime
+    features_tr: List[str] = Field(default_factory=list)
+    features_en: List[str] = Field(default_factory=list)
+    own_texts: bool = False
 
     class Config:
         from_attributes = True
@@ -77,6 +86,7 @@ class ProjectDetailPublic(ProjectPublic):
 # Admin Project (Taslak/Yayın durumu ve ham markdown dahil)
 class ProjectAdmin(ProjectBase):
     id: int
+    own_texts: bool = False
     has_readme: bool = False
     readme_markdown: Optional[str] = None
     readme_updated_at: Optional[datetime] = None

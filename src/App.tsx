@@ -2,6 +2,8 @@ import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { LanguageProvider, useTranslation } from './lib/i18n/LanguageContext';
+import { fileUrl } from './lib/apiClient';
+import { setPageIcon, setPageMeta } from './lib/pageMeta';
 import { lazyPage } from './lib/lazyPage';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
@@ -29,9 +31,19 @@ const ScrollToTop: React.FC = () => {
 };
 
 const AppContent: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, site } = useTranslation();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith('/admin');
+
+  // Sekme başlığı ve arama açıklaması; proje sayfası ile panel kendi başlığını yazar
+  const ownsTitle = isAdmin || /^\/projects\/./.test(location.pathname);
+  useEffect(() => {
+    if (!ownsTitle) setPageMeta(t.seo.title, t.seo.description);
+  }, [ownsTitle, t.seo.title, t.seo.description]);
+
+  useEffect(() => {
+    if (site.favicon) setPageIcon(fileUrl(site.favicon));
+  }, [site.favicon]);
 
   // İlk sayfa çizildikten sonra proje sayfasını arka planda indir: tıklayan beklemesin
   useEffect(() => {
@@ -60,14 +72,14 @@ const AppContent: React.FC = () => {
         >
           <Routes>
             <Route path="/" element={<HomePage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/experience" element={<ExperiencePage />} />
+            {site.showAbout === 'on' && <Route path="/about" element={<AboutPage />} />}
+            {site.showExperience === 'on' && <Route path="/experience" element={<ExperiencePage />} />}
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:slug" element={<ProjectDetailPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/contact" element={<ContactPage />} />
             {/* Eski stack yolunu Hakkımda sayfasına yönlendir veya göster */}
-            <Route path="/stack" element={<AboutPage />} />
+            {site.showAbout === 'on' && <Route path="/stack" element={<AboutPage />} />}
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

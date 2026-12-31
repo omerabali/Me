@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { fileUrl } from '../../lib/apiClient';
 import { useTranslation } from '../../lib/i18n/LanguageContext';
 
 export const Hero360Turntable: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, site } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
 
   // 360° Physics and Rotation States
@@ -197,11 +198,10 @@ export const Hero360Turntable: React.FC = () => {
           >
             {/* Portre — mobilde daha kompakt; CTA'ları ezmesin */}
             <div className="relative h-[220px] sm:h-[360px] lg:h-[480px] xl:h-[520px] max-h-[540px] aspect-square flex items-center justify-center overflow-visible">
-              <picture>
-                <source srcSet="/profile-avatar-studio.webp" type="image/webp" />
+              {site.heroImage && (
                 <img
-                  src="/profile-avatar-studio-sm.png"
-                  alt="Ömer Abalı — Portre"
+                  src={fileUrl(site.heroImage)}
+                  alt={site.name}
                   width={1040}
                   height={1040}
                   decoding="async"
@@ -213,7 +213,8 @@ export const Hero360Turntable: React.FC = () => {
                     filter: `contrast(${1.01 + Math.abs(Math.sin((rotation * Math.PI) / 180)) * 0.05})`,
                   }}
                 />
-              </picture></div>
+              )}
+            </div>
           </div>
         </div>
       </div>

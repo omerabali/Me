@@ -26,26 +26,31 @@ import {
   fetchAdminProjects,
   fetchMessages,
   importGitHubMeta,
+  parseReadme,
   githubSync,
   loginAdmin,
   logoutAdmin,
   reorderAdminProjects,
   saveGitHubSettings,
   setReadmeSource,
+  toProject,
   updateAdminProject,
 } from '../lib/apiClient';
 import { moveVisible } from '../lib/moveVisible';
-import { extractMetaFromReadme } from '../lib/readmeMeta';
+import { repoOwner } from '../lib/urlResolver';
+import { buildSite } from '../lib/content/content';
+import { findCategory, projectTexts } from '../lib/i18n/projectLocalizer';
 import type { AdminProject } from '../types/project';
 import { useTranslation } from '../lib/i18n/LanguageContext';
-import type { AdminContent, GitHubSettings, GitHubSyncResult } from '../lib/apiClient';
+import type { AdminContent, DemoCandidate, GitHubSettings, GitHubSyncResult, ReadmeCard } from '../lib/apiClient';
 
-const CATEGORIES = [
-  { id: 'ai-ml', label: 'AI / Makine Öğrenmesi' },
-  { id: 'web-cloud', label: 'Web & Bulut' },
-  { id: 'mobile', label: 'Mobil Uygulamalar' },
-  { id: 'software-algo', label: 'Yazılım & Algoritmalar' },
-];
+const DEMO_STATUS: Record<DemoCandidate['status'], string> = {
+  live: 'açılıyor',
+  dead: 'ziyaretçiye açılmıyor',
+  unknown: 'şu an yanıt vermiyor',
+};
+
+const toLines = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean);
 
 function slugify(text: string): string {
   const trMap: Record<string, string> = {
@@ -81,6 +86,8 @@ function describeSync(last: GitHubSyncResult): string {
     [
       ['Yeni eklendi', last.added],
       ['README güncellendi', last.updated],
+      ['Canlı linki bulundu', last.linked],
+      ['Canlı linki açılmıyor, kontrol et', last.dead_links],
       ['Elle düzenlediğin için korundu', last.kept],
       ['README alınamadı, yeniden denenecek', last.failed],
       ['GitHub’da artık açık değil, taslağa alındı', last.hidden],
@@ -145,6 +152,9 @@ export const AdminPage: React.FC = () => {
   const [formTagsStr, setFormTagsStr] = useState('');
   const [formGithubUrl, setFormGithubUrl] = useState('');
   const [formDemoUrl, setFormDemoUrl] = useState('');
+  const [demoCandidates, setDemoCandidates] = useState<DemoCandidate[] | null>(null);
+  const [formFeaturesTr, setFormFeaturesTr] = useState('');
+  const [formFeaturesEn, setFormFeaturesEn] = useState('');
   const [formCoverImageUrl, setFormCoverImageUrl] = useState('');
   const [formStars, setFormStars] = useState(0);
   const [formForks, setFormForks] = useState(0);
@@ -213,6 +223,10 @@ export const AdminPage: React.FC = () => {
       setSyncMsg(err.message);
     }
   };
+
+  const panelSite = useMemo(() => buildSite(siteContent?.content ?? {}, 'tr'), [siteContent]);
+  const categories = panelSite.t.categories;
+  const githubBase = (panelSite.site.github || 'https://github.com/omerabali').replace(/\/$/, '');
 
   const isManualReadme = typeof selectedId === 'number' && !!siteContent?.manual_readmes.includes(selectedId);
   const changeReadmeSource = async (manual: boolean) => {
@@ -292,12 +306,18 @@ export const AdminPage: React.FC = () => {
     setSelectedId(p.id);
     setFormSlug(p.slug);
     setFormRepoName(p.repo_name);
-    setFormTitleTr(p.title_tr || '');
-    setFormTitleEn(p.title_en || '');
-    setFormDescTr(p.description_tr || '');
-    setFormDescEn(p.description_en || '');
+    // Form, sitede şu an görünen metinle açılır (hazır metinler dahil); kaydedince panele geçer
+    const tr = projectTexts(toProject(p), 'tr');
+    const en = projectTexts(toProject(p), 'en');
+    setFormTitleTr(tr.title);
+    setFormTitleEn(en.title);
+    setFormDescTr(tr.description);
+    setFormDescEn(en.description);
+    setFormFeaturesTr(tr.features.join('\n'));
+    setFormFeaturesEn(en.features.join('\n'));
+    setDemoCandidates(null);
     setFormCategory(p.category || 'software-algo');
-    setFormTagsStr((p.tags || []).join(', '));
+    setFormTagsStr(tr.tags.join(', '));
     setFormGithubUrl(p.github_url || '');
     setFormDemoUrl(p.demo_url || '');
     setFormCoverImageUrl(p.cover_image_url || '');
@@ -319,6 +339,9 @@ export const AdminPage: React.FC = () => {
     setFormTitleEn('');
     setFormDescTr('');
     setFormDescEn('');
+    setFormFeaturesTr('');
+    setFormFeaturesEn('');
+    setDemoCandidates(null);
     setFormCategory('software-algo');
     setFormTagsStr('');
     setFormGithubUrl('');
@@ -342,112 +365,77 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  /**
-   * README içeriğinden üst form alanlarını doldurur.
-   * force=false: yalnızca boş alanları doldurur (yapıştırınca).
-   * force=true: üzerine yazar (buton).
-   */
-  const applyMetaFromReadme = useCallback(
-    (md: string, force: boolean) => {
-      const meta = extractMetaFromReadme(md);
-      if (!meta.title && !meta.description && meta.tags.length === 0) {
-        if (force) setAutofillHint('README’den çıkarılabilir meta bulunamadı.');
-        return;
-      }
+  const editing = useRef(selectedId);
+  editing.current = selectedId;
+  /** Yeni projenin formuna GitHub'dan konan README */
+  const importedReadme = useRef<string | null>(null);
 
-      let filled = 0;
+  /** Çıkarılan bilgileri forma yazar. overwrite=false: yalnızca boş alanları doldurur. */
+  const applyCard = (card: ReadmeCard, overwrite: boolean) => {
+    const fill = (set: React.Dispatch<React.SetStateAction<string>>, value?: string | null) =>
+      value && set((old) => (overwrite || !old.trim() ? value : old));
+    fill(setFormTitleTr, card.title_tr);
+    fill(setFormDescTr, card.description_tr);
+    fill(setFormDescEn, card.description_en);
+    fill(setFormTagsStr, card.tags.join(', '));
+    fill(setFormFeaturesTr, card.features_tr.join('\n'));
+    fill(setFormFeaturesEn, card.features_en.join('\n'));
+    fill(setFormGithubUrl, card.github_url);
+    // Panelden konmuş görsel ve link, düğmeye basılsa da değişmez; bulunan linkler alanın altında listelenir
+    setFormCoverImageUrl((old) => old || card.cover_image_url || '');
+    setFormDemoUrl((old) => old || card.demo_url || '');
+    setDemoCandidates(card.demo_candidates);
+    if (overwrite || (selectedId === 'new' && formCategory === 'software-algo')) setFormCategory(card.category);
+    // Mevcut projenin adresi README başlığına göre değişmesin
+    if (selectedId === 'new' && card.title_tr) fill(setFormSlug, slugify(card.title_tr));
+  };
 
-      if (meta.title && (force || !formTitleTr.trim())) {
-        setFormTitleTr(meta.title);
-        filled++;
-        if (force || !formTitleEn.trim()) {
-          setFormTitleEn(meta.title);
-        }
-        // Mevcut projenin adresi README başlığına göre değişmesin
-        if (!formSlug.trim() || selectedId === 'new') {
-          setFormSlug(slugify(meta.title));
-        }
-      }
-
-      if (meta.description && (force || !formDescTr.trim())) {
-        setFormDescTr(meta.description);
-        filled++;
-        if (force || !formDescEn.trim()) {
-          setFormDescEn(meta.description);
-        }
-      }
-
-      if (meta.tags.length > 0 && (force || !formTagsStr.trim())) {
-        setFormTagsStr(meta.tags.join(', '));
-        filled++;
-      }
-
-      if (force || formCategory === 'software-algo') {
-        setFormCategory(meta.categoryHint);
-        filled++;
-      }
-
-      if (
-        formRepoName.trim() &&
-        (force || !formGithubUrl.trim())
-      ) {
-        setFormGithubUrl(`https://github.com/omerabali/${formRepoName.trim()}`);
-      }
-
-      if (filled > 0 || force) {
-        setAutofillHint(
-          force
-            ? '✓ README’den üst alanlar dolduruldu — yayınlamadan önce kontrol et.'
-            : '✓ Boş alanlar README’den otomatik dolduruldu — yayınlamadan önce kontrol et.'
-        );
-      }
-    },
-    [
-      formTitleTr,
-      formTitleEn,
-      formSlug,
-      formDescTr,
-      formDescEn,
-      formTagsStr,
-      formCategory,
-      formRepoName,
-      formGithubUrl,
-      selectedId,
-    ]
-  );
-
-  const handleReadmeChange = (value: string) => {
-    setFormReadmeMarkdown(value);
-    // Büyük yapıştırma / anlamlı içerik gelince boş alanları doldur
-    if (value.trim().length > 40) {
-      applyMetaFromReadme(value, false);
+  const fillFromReadme = async (md: string, overwrite: boolean) => {
+    const target = selectedId;
+    setAutofillHint('README okunuyor, canlı link deneniyor...');
+    try {
+      const card = await parseReadme(md, formRepoName.trim());
+      if (editing.current !== target) return;
+      applyCard(card, overwrite);
+      setAutofillHint(`✓ ${overwrite ? 'Alanlar README’den dolduruldu' : 'Boş alanlar README’den dolduruldu'}. Kaydetmeden önce kontrol et.`);
+    } catch (err: any) {
+      if (editing.current === target) setAutofillHint(`README okunamadı: ${err.message}`);
     }
   };
 
-  // GitHub meta verilerini tek seferlik çek
-  const handleImportMeta = async () => {
+  const handleReadmeChange = (value: string) => {
+    // Tek seferde çok metin gelmesi yapıştırma demektir
+    if (value.trim().length - formReadmeMarkdown.trim().length > 40) fillFromReadme(value, false);
+    setFormReadmeMarkdown(value);
+  };
+
+  // Repo bilgilerini ve README'yi GitHub'dan okuyup formu doldurur. onlyDemo: yalnızca canlı linki arar.
+  const handleImportMeta = async (onlyDemo = false) => {
     if (!formRepoName.trim()) {
-      alert('Lütfen önce GitHub repo adını girin (Örn: Me, Farm-Ai)');
+      setSaveErrorMsg('Önce GitHub repo adını yaz (örnek: Farm-Ai).');
       return;
     }
+    const target = selectedId;
     setIsImportingGh(true);
+    setSaveErrorMsg(null);
     try {
-      const meta = await importGitHubMeta(formRepoName.trim());
-      if (meta.title && !formTitleTr) setFormTitleTr(meta.title);
-      if (meta.description) {
-        if (!formDescTr) setFormDescTr(meta.description);
-        if (!formDescEn) setFormDescEn(meta.description);
+      const card = await importGitHubMeta(formRepoName);
+      if (editing.current !== target) return;
+      if (onlyDemo) {
+        setDemoCandidates(card.demo_candidates);
+        setFormDemoUrl((old) => old || card.demo_url || '');
+      } else {
+        applyCard(card, false);
+        if (selectedId === 'new' && !formReadmeMarkdown.trim() && card.readme_markdown) {
+          importedReadme.current = card.readme_markdown;
+          setFormReadmeMarkdown(card.readme_markdown);
+        }
+        setFormStars(card.stars ?? 0);
+        setFormForks(card.forks ?? 0);
+        setAutofillHint('✓ Boş alanlar GitHub’dan dolduruldu. Kaydetmeden önce kontrol et.');
       }
-      if (meta.github_url) setFormGithubUrl(meta.github_url);
-      if (meta.demo_url) setFormDemoUrl(meta.demo_url);
-      if (meta.stars !== undefined) setFormStars(meta.stars);
-      if (meta.forks !== undefined) setFormForks(meta.forks);
-      if (meta.tags && meta.tags.length > 0) {
-        setFormTagsStr(meta.tags.join(', '));
-      }
-      alert('✓ Bilgiler GitHub API üzerinden başarıyla dolduruldu!');
     } catch (err: any) {
-      alert(`Hata: ${err.message}`);
+      if (editing.current === target) setSaveErrorMsg(err.message);
     } finally {
       setIsImportingGh(false);
     }
@@ -487,8 +475,11 @@ export const AdminPage: React.FC = () => {
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean),
-      github_url: formGithubUrl.trim() || `https://github.com/omerabali/${formRepoName.trim()}`,
-      demo_url: formDemoUrl.trim() || null,
+      features_tr: toLines(formFeaturesTr),
+      features_en: toLines(formFeaturesEn),
+      github_url: formGithubUrl.trim() || `${githubBase}/${formRepoName.trim()}`,
+      // Değişmediyse gönderilmez: form açıkken eşitlemenin bulduğu link silinmesin
+      demo_url: !original || formDemoUrl.trim() !== (original.demo_url || '') ? formDemoUrl.trim() || null : undefined,
       cover_image_url: formCoverImageUrl.trim() || null,
       stars: Number(formStars) || 0,
       forks: Number(formForks) || 0,
@@ -505,7 +496,8 @@ export const AdminPage: React.FC = () => {
     try {
       let savedProject: AdminProject;
       if (selectedId === 'new') {
-        savedProject = await createAdminProject(payload);
+        const fromGitHub = !!normalizedMarkdown && formReadmeMarkdown === importedReadme.current;
+        savedProject = await createAdminProject({ ...payload, readme_from_github: fromGitHub });
         setSelectedId(savedProject.id);
       } else {
         savedProject = await updateAdminProject(selectedId as number, payload);
@@ -586,7 +578,7 @@ export const AdminPage: React.FC = () => {
     const q = searchQuery.toLowerCase();
     return projects.filter(
       (p) =>
-        p.title_tr.toLowerCase().includes(q) ||
+        projectTexts(toProject(p), 'tr').title.toLowerCase().includes(q) ||
         p.repo_name.toLowerCase().includes(q) ||
         p.slug.toLowerCase().includes(q)
     );
@@ -810,7 +802,7 @@ export const AdminPage: React.FC = () => {
                     <div className="min-w-0 flex-1 pr-2">
                       <div className="flex items-center gap-2">
                         <span className="font-display text-xs font-bold text-ink truncate">
-                          {p.title_tr || p.repo_name}
+                          {projectTexts(toProject(p), 'tr').title || p.repo_name}
                         </span>
                         {p.is_published ? (
                           <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -985,16 +977,16 @@ export const AdminPage: React.FC = () => {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-ink-2">
-                      GitHub Repo Adı * (Resim çözümlemesi için şart)
+                      GitHub Repo Adı *
                     </label>
                     <button
                       type="button"
-                      onClick={handleImportMeta}
+                      onClick={() => handleImportMeta()}
                       disabled={isImportingGh}
-                      className="text-[10px] text-accent hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="text-[10px] text-accent hover:underline flex items-center gap-1 whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       <GithubIcon className="h-3 w-3" />
-                      <span>{isImportingGh ? 'Çekiliyor...' : 'GitHub Bilgilerini Doldur'}</span>
+                      <span>{isImportingGh ? 'Çekiliyor...' : 'Bilgileri GitHub’dan doldur'}</span>
                     </button>
                   </div>
                   <input
@@ -1022,13 +1014,14 @@ export const AdminPage: React.FC = () => {
                 <div>
                   <label className="block text-xs font-semibold text-ink-2 mb-1">Kategori</label>
                   <select
-                    value={formCategory}
+                    value={findCategory(formCategory, categories)?.id ?? ''}
                     onChange={(e) => setFormCategory(e.target.value)}
                     className="w-full rounded-xl border border-rule bg-surface px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                   >
-                    {CATEGORIES.map((c) => (
+                    {!findCategory(formCategory, categories) && <option value="">Kategorisiz</option>}
+                    {categories.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.label}
+                        {c.title}
                       </option>
                     ))}
                   </select>
@@ -1053,22 +1046,52 @@ export const AdminPage: React.FC = () => {
                     type="url"
                     value={formGithubUrl}
                     onChange={(e) => setFormGithubUrl(e.target.value)}
-                    placeholder="https://github.com/omerabali/..."
+                    placeholder={`${githubBase}/...`}
                     className="w-full rounded-xl border border-rule bg-surface px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-ink-2 mb-1">
-                    Canlı Demo URL (Varsa)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="demo-url" className="block text-xs font-semibold text-ink-2">
+                      Canlı link
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleImportMeta(true)}
+                      disabled={isImportingGh}
+                      className="text-[10px] text-accent hover:underline cursor-pointer disabled:opacity-50"
+                    >
+                      {isImportingGh ? 'Aranıyor...' : 'GitHub’dan bul'}
+                    </button>
+                  </div>
                   <input
+                    id="demo-url"
                     type="url"
                     value={formDemoUrl}
                     onChange={(e) => setFormDemoUrl(e.target.value)}
                     placeholder="https://..."
                     className="w-full rounded-xl border border-rule bg-surface px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                   />
+                  {demoCandidates && (
+                    <ul role="status" className="mt-1.5 space-y-1 text-[11px] text-ink-2">
+                      {demoCandidates.length === 0 && <li>README’de ve GitHub’da canlı link bulunamadı.</li>}
+                      {demoCandidates.map((c) => (
+                        <li key={c.url} className="flex flex-wrap items-center gap-x-2">
+                          <span className="break-all">{c.url}</span>
+                          <span className={c.status === 'live' ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-600'}>{DEMO_STATUS[c.status]}</span>
+                          {c.url !== formDemoUrl && c.status !== 'dead' && (
+                            <button type="button" onClick={() => setFormDemoUrl(c.url)} className="font-semibold text-accent hover:underline cursor-pointer">
+                              Bunu kullan
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-1 text-[11px] text-ink-2">
+                    Boşsa her gün README’den ve GitHub’daki Website alanından bulunur. Yazdığın link değişmez, sildiğin geri gelmez.
+                  </p>
                 </div>
               </div>
 
@@ -1099,6 +1122,28 @@ export const AdminPage: React.FC = () => {
                     className="w-full rounded-xl border border-rule bg-surface px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                   />
                 </div>
+              </div>
+
+              {/* Maddeler */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {(
+                  [
+                    ['features-tr', 'Öne çıkan maddeler (Türkçe)', formFeaturesTr, setFormFeaturesTr],
+                    ['features-en', 'Öne çıkan maddeler (İngilizce)', formFeaturesEn, setFormFeaturesEn],
+                  ] as const
+                ).map(([id, label, value, set]) => (
+                  <div key={id}>
+                    <label htmlFor={id} className="block text-xs font-semibold text-ink-2 mb-1">{label}</label>
+                    <textarea
+                      id={id}
+                      rows={3}
+                      value={value}
+                      onChange={(e) => set(e.target.value)}
+                      placeholder="Her satıra bir tane"
+                      className="w-full rounded-xl border border-rule bg-surface px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                ))}
               </div>
 
               <FileField
@@ -1153,7 +1198,7 @@ export const AdminPage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => applyMetaFromReadme(formReadmeMarkdown, true)}
+                    onClick={() => fillFromReadme(formReadmeMarkdown, true)}
                     disabled={!formReadmeMarkdown.trim()}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/20 disabled:opacity-40 cursor-pointer"
                   >
@@ -1219,7 +1264,7 @@ export const AdminPage: React.FC = () => {
                   {editorTab === 'preview' && (
                     <div className="rounded-2xl border border-rule bg-paper p-6 overflow-y-auto max-h-[600px]">
                       {formReadmeMarkdown ? (
-                        <ReadmeView repo={formRepoName || 'Me'} md={formReadmeMarkdown} />
+                        <ReadmeView owner={repoOwner(formGithubUrl)} repo={formRepoName || 'Me'} md={formReadmeMarkdown} />
                       ) : (
                         <p className="text-xs text-ink-3 italic">Henüz markdown içeriği girilmedi.</p>
                       )}
@@ -1237,7 +1282,7 @@ export const AdminPage: React.FC = () => {
                       />
                       <div className="rounded-2xl border border-rule bg-paper p-6 overflow-y-auto max-h-[600px]">
                         {formReadmeMarkdown ? (
-                          <ReadmeView repo={formRepoName || 'Me'} md={formReadmeMarkdown} />
+                          <ReadmeView owner={repoOwner(formGithubUrl)} repo={formRepoName || 'Me'} md={formReadmeMarkdown} />
                         ) : (
                           <p className="text-xs text-ink-3 italic">Henüz markdown içeriği girilmedi.</p>
                         )}

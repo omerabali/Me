@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { resetContentSection, saveContentSection } from '../../lib/apiClient';
 import { defaultDoc, emptyItem, prepareDoc, sectionDoc, sectionError, type ContentDocs, type Item, type SectionDoc, type Value } from '../../lib/content/content';
@@ -37,6 +37,15 @@ const FieldInput: React.FC<{ field: Field; value: Value; projects: AdminProject[
   const id = useId();
   if (field.kind === 'pdf' || field.kind === 'image') {
     return <FileField kind={field.kind} label={field.label} hint={field.hint} value={value as string} onChange={onChange} />;
+  }
+  if (field.kind === 'id') return null; // kendiliğinden verilir
+  if (field.kind === 'toggle') {
+    return (
+      <label className="flex items-center gap-2.5 text-xs font-semibold text-ink cursor-pointer">
+        <input type="checkbox" checked={value === 'on'} onChange={(e) => onChange(e.target.checked ? 'on' : 'off')} className="h-4 w-4 accent-accent" />
+        {field.label}
+      </label>
+    );
   }
   if (field.kind === 'project') {
     const current = findProject(projects, value as string);
@@ -92,6 +101,7 @@ export const ContentEditor: React.FC<Props> = ({ docs, projects, onSaved, onDirt
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const form = useRef<HTMLElement>(null);
   const customized = section.key in docs;
   const list = section.list;
 
@@ -184,6 +194,8 @@ export const ContentEditor: React.FC<Props> = ({ docs, projects, onSaved, onDirt
                   if (s.key === section.key || !canLeave()) return;
                   show(s, docs);
                   setMessage(null);
+                  // Telefonda form listenin altında kalır
+                  if (!window.matchMedia('(min-width: 1024px)').matches) form.current?.scrollIntoView({ behavior: 'instant' });
                 }}
                 className={`block w-full rounded-xl px-3 py-2 text-left text-xs font-semibold cursor-pointer ${
                   s.key === section.key ? 'bg-accent/10 text-accent' : 'text-ink hover:bg-paper-sunk'
@@ -196,7 +208,7 @@ export const ContentEditor: React.FC<Props> = ({ docs, projects, onSaved, onDirt
         ))}
       </nav>
 
-      <section aria-label={section.label} className="neo-card p-4 sm:p-6 lg:col-span-9">
+      <section ref={form} aria-label={section.label} className="neo-card scroll-mt-4 p-4 sm:p-6 lg:col-span-9">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
           <h2 className="font-display text-base font-bold text-ink">{section.label}</h2>
           <div className="flex flex-wrap items-center gap-2">

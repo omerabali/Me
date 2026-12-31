@@ -1,65 +1,23 @@
 import type { Project } from '../../types/project';
-import type { Language } from './translations';
+import type { Language, ProjectCategory } from './translations';
 import { PROJECT_OVERRIDES } from '../../config/portfolioProjects';
 import catalog from '../../data/projects.json';
 
-export const CANONICAL_CATEGORIES = ['AI/ML', 'Web', 'Mobile', 'Software'] as const;
-export type CanonicalCategory = (typeof CANONICAL_CATEGORIES)[number];
+/** Projenin kategorisini listedeki bir kategoriye bağlar. Eski kayıtlardaki "Yapay Zeka", "Web / Bulut" gibi yazımlar da tanınır. */
+export function findCategory(value: string | null | undefined, categories: ProjectCategory[]): ProjectCategory | undefined {
+  const c = (value || '').toLowerCase().trim();
+  const exact = categories.find((x) => x.id.toLowerCase() === c);
+  if (exact || c.startsWith('ozel-')) return exact;
 
-export function normalizeCategoryKey(category?: string | null): CanonicalCategory {
-  if (!category) return 'Software';
-  const c = category.toLowerCase().trim();
-  if (
-    c.includes('ai') ||
-    c.includes('ml') ||
-    c.includes('yapay') ||
-    c.includes('öğrenme') ||
-    c.includes('görü') ||
-    c.includes('maschinell') ||
-    c.includes('intelligence')
-  ) {
-    return 'AI/ML';
-  }
-  if (c.includes('mobil') || c.includes('mobile') || c.includes('flutter') || c.includes('dart')) {
-    return 'Mobile';
-  }
-  if (
-    c.includes('web') ||
-    c.includes('bulut') ||
-    c.includes('full-stack') ||
-    c.includes('cloud') ||
-    c.includes('stack') ||
-    c.includes('frontend')
-  ) {
-    return 'Web';
-  }
-  return 'Software';
-}
-
-export const CATEGORY_TRANSLATIONS: Record<Language, Record<CanonicalCategory, string>> = {
-  tr: {
-    'AI/ML': 'AI / Makine Öğrenmesi',
-    'Web': 'Web & Bulut',
-    'Mobile': 'Mobil Uygulamalar',
-    'Software': 'Yazılım & Algoritmalar',
-  },
-  en: {
-    'AI/ML': 'AI & Machine Learning',
-    'Web': 'Web & Cloud',
-    'Mobile': 'Mobile Applications',
-    'Software': 'Software & Systems',
-  },
-  de: {
-    'AI/ML': 'KI & Maschinelles Lernen',
-    'Web': 'Web & Cloud',
-    'Mobile': 'Mobile Anwendungen',
-    'Software': 'Software & Systeme',
-  },
-};
-
-export function getLocalizedCategory(category: string | undefined | null, lang: Language): string {
-  const key = normalizeCategoryKey(category);
-  return CATEGORY_TRANSLATIONS[lang][key] || key;
+  const words = (...list: string[]) => list.some((w) => c.includes(w));
+  const id = words('ai', 'ml', 'yapay', 'öğrenme', 'görü', 'intelligence')
+    ? 'ai-ml'
+    : words('mobil', 'flutter', 'dart')
+      ? 'mobile'
+      : words('web', 'bulut', 'cloud', 'stack', 'frontend')
+        ? 'web-cloud'
+        : 'software-algo';
+  return categories.find((x) => x.id === id);
 }
 
 interface ProjectTextMap {
@@ -470,31 +428,41 @@ function adminText(project: Project, value?: string | null): string | undefined 
 }
 
 /**
- * Projenin seçilen dildeki hâli. Öncelik: admin'de elle yazılan metin > koddaki hazır metin > veritabanı.
- * Admin'de Almanca alanı yoktur; İngilizce metin elle yazıldıysa Almanca sayfada da o görünür.
+ * Projenin bir dildeki metinleri; o dilde yoksa boş. Panelden kaydedilmiş projede yalnızca paneldeki metin,
+ * diğerlerinde öncelik: admin'de elle yazılan > koddaki hazır metin > veritabanı.
+ * Panelde Almanca alanı yoktur; Almanca sayfada İngilizcesi görünür.
  */
-export function getLocalizedProject(project: Project, lang: Language): Project {
+export function projectTexts(project: Project, lang: Language) {
+  const tr = lang === 'tr';
+  const title = (tr ? project.title_tr : project.title_en) || '';
+  const description = (tr ? project.description_tr : project.description_en) || '';
+  const features = (tr ? project.features_tr : project.features_en) ?? [];
+  if (project.own_texts) return { title, description, features, summary: undefined, tags: project.tech_stack };
+
   const repo = project.name.toLowerCase();
   const curated = PROJECT_TRANSLATIONS[repo]?.[lang];
-
-  const title = lang === 'tr' ? project.title_tr : project.title_en;
-  const description = lang === 'tr' ? project.description_tr : project.description_en;
   // Türkçe metnin kopyası, İngilizce metin sayılmaz
-  const isTurkishCopy = lang !== 'tr' && description === project.description_tr;
+  const isTurkishCopy = !tr && description === project.description_tr;
   const tagsEdited = String(project.tags ?? '') !== String(IMPORTED.get(repo)?.languages ?? '');
+  return {
+    title: adminText(project, title) || curated?.display_name || title,
+    description: (!isTurkishCopy && adminText(project, description)) || curated?.description || description,
+    features: curated?.features ?? features,
+    summary: curated?.readme_summary,
+    tags: (!tagsEdited && curated?.tech_stack) || project.tech_stack,
+  };
+}
 
+/** Projenin seçilen dilde sitede görünen hâli; çevirisi olmayan metnin Türkçesi çıkar. */
+export function getLocalizedProject(project: Project, lang: Language): Project {
+  const own = projectTexts(project, lang);
+  const features = own.features.length || lang === 'tr' ? own.features : projectTexts(project, 'tr').features;
   return {
     ...project,
-    display_name:
-      adminText(project, title) || curated?.display_name || title || project.display_name,
-    description:
-      (!isTurkishCopy && adminText(project, description)) ||
-      curated?.description ||
-      description ||
-      project.description,
-    readme_summary: curated?.readme_summary || project.readme_summary,
-    tech_stack: (!tagsEdited && curated?.tech_stack) || project.tech_stack,
-    features: curated?.features || project.features,
-    category: getLocalizedCategory(project.category, lang),
+    display_name: own.title || project.display_name,
+    description: own.description || project.description,
+    readme_summary: own.summary || project.readme_summary,
+    tech_stack: own.tags,
+    features: features.length ? features : project.features,
   };
 }

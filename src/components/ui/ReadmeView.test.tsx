@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { LanguageProvider } from '../../lib/i18n/LanguageContext';
 import { ReadmeView } from './ReadmeView';
+
+const render = (view: ReactElement) => renderToStaticMarkup(<LanguageProvider>{view}</LanguageProvider>);
 
 const TEST_README = `
 <p align="center">
@@ -46,7 +50,7 @@ const x: number = 1;
 
 describe('ReadmeView render', () => {
   it('renders GitHub-like markdown without executing XSS', () => {
-    const html = renderToStaticMarkup(<ReadmeView repo="Me" md={TEST_README} owner="omerabali" />);
+    const html = render(<ReadmeView repo="Me" md={TEST_README} owner="omerabali" />);
 
     expect(html).toContain('img.shields.io');
     expect(html).toContain('cdn.jsdelivr.net/gh/omerabali/Me/docs/diagram.png');
@@ -59,7 +63,7 @@ describe('ReadmeView render', () => {
 
   it('renders fenced code inside a dark high-contrast shell', () => {
     const md = '```js\nconst a = 1;\n```';
-    const html = renderToStaticMarkup(<ReadmeView repo="Me" md={md} owner="omerabali" />);
+    const html = render(<ReadmeView repo="Me" md={md} owner="omerabali" />);
     expect(html).toContain('readme-code-block');
     expect(html).toContain('bg-[#0d1117]');
     expect(html).toContain('Kopyala');
@@ -78,7 +82,7 @@ describe('ReadmeView render', () => {
 const x = 1;
 \`\`\`
 `;
-    const html = renderToStaticMarkup(<ReadmeView repo="HotelMailBot" md={md} owner="omerabali" />);
+    const html = render(<ReadmeView repo="HotelMailBot" md={md} owner="omerabali" />);
 
     expect(html).toContain('<table');
     expect(html).toContain('public.email_threads');
@@ -94,14 +98,14 @@ const x = 1;
 
   it('gives headings the ids that the table of contents links to', () => {
     const md = '# Başlık\n\n## 🚀 Kurulum & Çalıştırma\n\n## Notlar\n\n## Notlar\n\n<h2 align="center">HTML başlık</h2>';
-    const html = renderToStaticMarkup(<ReadmeView repo="Me" md={md} />);
+    const html = render(<ReadmeView repo="Me" md={md} />);
     const ids = [...html.matchAll(/<h[1-3][^>]* id="([^"]+)"/g)].map((m) => m[1]);
 
     expect(ids).toEqual(['başlık', '-kurulum--çalıştırma', 'notlar', 'notlar-1', 'html-başlık']);
   });
 
   it('does not leak react-markdown internals into the DOM', () => {
-    const html = renderToStaticMarkup(<ReadmeView repo="Me" md={TEST_README} />);
+    const html = render(<ReadmeView repo="Me" md={TEST_README} />);
 
     expect(html).not.toContain('[object Object]');
   });
