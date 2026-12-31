@@ -1,0 +1,21 @@
+name: Daily GitHub sync
+
+# API gün değişince gelen ilk istekte repoları GitHub'dan eşitler (backend/app/services/github_sync.py).
+# Bu iş o isteği atar ve uykudaki Render sunucusunu uyandırır. Gizli anahtar gerekmez.
+on:
+  schedule:
+    - cron: '17 0 * * *' # her gün 03:17 (Türkiye)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ask the API for the project list
+        run: >-
+          curl --fail --silent --show-error --output /dev/null
+          --max-time 120 --retry 4 --retry-delay 20 --retry-all-errors
+          https://me-vkjy.onrender.com/api/projects

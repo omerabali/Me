@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.db_models import ProjectDB
 from app.models.schemas import ProjectDetailPublic, ProjectPublic
+from app.services import github_sync
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,8 @@ async def list_published_projects(
     README gövdesi içermez (has_readme bayrağı içerir).
     Public önbellekleme header'ı ekler (60 saniye).
     """
+    github_sync.start_if_due()
+
     stmt = (
         select(ProjectDB)
         .where(ProjectDB.is_published.is_(True))

@@ -29,6 +29,7 @@ export interface CertificateItem {
   issuer: string;
   period: string;
   description: string;
+  file?: string;
 }
 
 export interface HomeServiceItem {

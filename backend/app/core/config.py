@@ -47,11 +47,6 @@ class Settings(BaseSettings):
         default=None,
         description="Legacy fallback if ADMIN_JWT_SECRET unset (dev only; never use in production)",
     )
-    # Site GitHub'dan otomatik senkron ETMEZ (README/admin manuel)
-    GITHUB_AUTO_SYNC: bool = Field(
-        default=False,
-        description="Always false: new repos/commits never auto-publish to the site",
-    )
     GITHUB_OWNER: str = Field(default="omerabali", description="GitHub username or org for image resolution")
 
     # Cache Settings (in seconds)

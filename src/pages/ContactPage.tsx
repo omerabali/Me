@@ -7,7 +7,6 @@ import {
   Phone,
   Send,
 } from 'lucide-react';
-import { SITE } from '../lib/constants/site';
 import { API_BASE } from '../lib/apiClient';
 import { LinkedinIcon } from '../components/ui/Icons';
 import { Reveal } from '../components/ui/Reveal';
@@ -20,7 +19,7 @@ const EMPTY: Fields = { name: '', email: '', message: '' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const ContactPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, site } = useTranslation();
   const [values, setValues] = useState<Fields>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
   const [copied, setCopied] = useState(false);
@@ -30,11 +29,11 @@ export const ContactPage: React.FC = () => {
 
   const copyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(SITE.email);
+      await navigator.clipboard.writeText(site.email);
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
     } catch {
-      window.location.href = `mailto:${SITE.email}`;
+      window.location.href = `mailto:${site.email}`;
     }
   };
 
@@ -81,7 +80,7 @@ export const ContactPage: React.FC = () => {
       `Hello Ömer,\n\n${values.message}\n\nSender: ${values.name} (${values.email})`
     );
 
-    window.location.href = `mailto:${SITE.email}?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
     setIsSubmitting(false);
     setSaveFailed(!saved);
     setSubmitted(saved);
@@ -106,7 +105,11 @@ export const ContactPage: React.FC = () => {
       {/* -------------------------------------------------------------------
           ÜST 3 DOĞRUDAN İLETİŞİM KARTI (Screenshot 5)
       ------------------------------------------------------------------- */}
-      <div className="mx-auto mt-12 grid max-w-4xl grid-cols-1 gap-5 sm:grid-cols-3">
+      <div
+        className={`mx-auto mt-12 grid grid-cols-1 gap-5 ${
+          ['max-w-xs', 'max-w-xl sm:grid-cols-2', 'max-w-4xl sm:grid-cols-3'][Number(!!site.phone) + Number(!!site.linkedin)]
+        }`}
+      >
         {/* 1. E-posta Kartı */}
         <Reveal delay={50}>
           <div
@@ -122,7 +125,7 @@ export const ContactPage: React.FC = () => {
             </h2>
 
             <p className="mt-1 font-mono text-xs text-ink-2 truncate max-w-full">
-              {SITE.email}
+              {site.email}
             </p>
 
             <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-accent">
@@ -142,55 +145,59 @@ export const ContactPage: React.FC = () => {
         </Reveal>
 
         {/* 2. Telefon Kartı */}
-        <Reveal delay={100}>
-          <a
-            href={`tel:${SITE.phoneHref}`}
-            className="neo-card group flex flex-col items-center p-6 text-center transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(59,130,246,0.15)]"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent transition-transform duration-300 group-hover:scale-110">
-              <Phone className="h-6 w-6" />
-            </div>
+        {site.phone && (
+          <Reveal delay={100}>
+            <a
+              href={`tel:${site.phoneHref}`}
+              className="neo-card group flex flex-col items-center p-6 text-center transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(59,130,246,0.15)]"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent transition-transform duration-300 group-hover:scale-110">
+                <Phone className="h-6 w-6" />
+              </div>
 
-            <h2 className="mt-4 font-display text-base font-bold text-ink">
-              {t.contact.phoneCardTitle}
-            </h2>
+              <h2 className="mt-4 font-display text-base font-bold text-ink">
+                {t.contact.phoneCardTitle}
+              </h2>
 
-            <p className="mt-1 font-mono text-xs text-ink-2">
-              {SITE.phone}
-            </p>
+              <p className="mt-1 font-mono text-xs text-ink-2">
+                {site.phone}
+              </p>
 
-            <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-accent">
-              <span>{t.contact.callNow}</span>
-            </span>
-          </a>
-        </Reveal>
+              <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-accent">
+                <span>{t.contact.callNow}</span>
+              </span>
+            </a>
+          </Reveal>
+        )}
 
         {/* 3. LinkedIn Kartı */}
-        <Reveal delay={150}>
-          <a
-            href={SITE.linkedin}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="neo-card group flex flex-col items-center p-6 text-center transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(59,130,246,0.15)]"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent transition-transform duration-300 group-hover:scale-110">
-              <LinkedinIcon className="h-6 w-6" />
-            </div>
+        {site.linkedin && (
+          <Reveal delay={150}>
+            <a
+              href={site.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="neo-card group flex flex-col items-center p-6 text-center transition-all duration-300 hover:-translate-y-1.5 hover:border-accent/60 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(59,130,246,0.15)]"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 dark:bg-accent/20 text-accent transition-transform duration-300 group-hover:scale-110">
+                <LinkedinIcon className="h-6 w-6" />
+              </div>
 
-            <h2 className="mt-4 font-display text-base font-bold text-ink">
-              {t.contact.linkedinCardTitle}
-            </h2>
+              <h2 className="mt-4 font-display text-base font-bold text-ink">
+                {t.contact.linkedinCardTitle}
+              </h2>
 
-            <p className="mt-1 font-mono text-xs text-ink-2 truncate max-w-full">
-              in/omerabali
-            </p>
+              <p className="mt-1 font-mono text-xs text-ink-2 truncate max-w-full">
+                {site.linkedin.replace(/^.*linkedin\.com\//, '').replace(/\/$/, '')}
+              </p>
 
-            <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-accent">
-              <span>{t.contact.viewProfile}</span>
-              <ExternalLink className="h-3 w-3" />
-            </span>
-          </a>
-        </Reveal>
+              <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-accent">
+                <span>{t.contact.viewProfile}</span>
+                <ExternalLink className="h-3 w-3" />
+              </span>
+            </a>
+          </Reveal>
+        )}
       </div>
 
       {/* -------------------------------------------------------------------

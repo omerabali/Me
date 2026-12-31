@@ -1,5 +1,5 @@
 /**
- * Hakkımda sayfasındaki sertifikaların statik PDF eşlemesi.
+ * Koddaki hazır sertifikaların PDF eşlemesi (panelden değiştirilince kullanılmaz).
  * Dosyalar: public/sertifikalar/
  * Sıra, translations içindeki certificateItems sırasıyla birebir aynıdır.
  */

@@ -5,6 +5,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     Integer,
+    LargeBinary,
     String,
     Text,
 )
@@ -73,3 +74,26 @@ class SiteMetricDB(Base):
     metric_key = Column(String(100), unique=True, index=True, nullable=False)
     metric_value = Column(JSON, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class SiteContentDB(Base):
+    """Panelden düzenlenen içerik. Satır yoksa sitede koddaki hazır içerik görünür."""
+
+    __tablename__ = "site_content"
+
+    key = Column(String(50), primary_key=True)
+    value = Column(JSON, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class SiteFileDB(Base):
+    """Panelden yüklenen PDF ve görseller. Render'ın diski her yayında silindiği için veritabanında durur."""
+
+    __tablename__ = "site_files"
+
+    id = Column(String(32), primary_key=True)
+    name = Column(String(200), nullable=False)
+    content_type = Column(String(50), nullable=False)
+    size = Column(Integer, nullable=False)
+    data = Column(LargeBinary, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)

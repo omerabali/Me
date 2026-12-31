@@ -1,14 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUp, Mail, Phone } from 'lucide-react';
-import { SITE } from '../../lib/constants/site';
 import { GithubIcon, LinkedinIcon } from '../ui/Icons';
 import { Logo } from '../ui/Logo';
 import { useTranslation } from '../../lib/i18n/LanguageContext';
 
 export const Footer: React.FC = () => {
   const year = new Date().getFullYear();
-  const { t } = useTranslation();
+  const { t, site } = useTranslation();
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -60,41 +59,47 @@ export const Footer: React.FC = () => {
             </h4>
             <div className="flex flex-col space-y-2.5 text-xs text-ink-2">
               <a
-                href={`mailto:${SITE.email}`}
+                href={`mailto:${site.email}`}
                 className="inline-flex items-center gap-2 transition-colors hover:text-accent"
               >
                 <Mail className="h-3.5 w-3.5" />
-                <span>{SITE.email}</span>
+                <span>{site.email}</span>
               </a>
 
-              <a
-                href={`tel:${SITE.phoneHref}`}
-                className="inline-flex items-center gap-2 transition-colors hover:text-accent"
-              >
-                <Phone className="h-3.5 w-3.5" />
-                <span>{SITE.phone}</span>
-              </a>
+              {site.phone && (
+                <a
+                  href={`tel:${site.phoneHref}`}
+                  className="inline-flex items-center gap-2 transition-colors hover:text-accent"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  <span>{site.phone}</span>
+                </a>
+              )}
 
               <div className="flex items-center gap-2 pt-2">
-                <a
-                  href={SITE.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="GitHub"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-rule bg-surface text-ink transition-colors hover:border-ink hover:text-accent"
-                >
-                  <GithubIcon className="h-3.5 w-3.5" />
-                </a>
+                {site.github && (
+                  <a
+                    href={site.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="GitHub"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-rule bg-surface text-ink transition-colors hover:border-ink hover:text-accent"
+                  >
+                    <GithubIcon className="h-3.5 w-3.5" />
+                  </a>
+                )}
 
-                <a
-                  href={SITE.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="LinkedIn"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-rule bg-surface text-ink transition-colors hover:border-ink hover:text-accent"
-                >
-                  <LinkedinIcon className="h-3.5 w-3.5" />
-                </a>
+                {site.linkedin && (
+                  <a
+                    href={site.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-rule bg-surface text-ink transition-colors hover:border-ink hover:text-accent"
+                  >
+                    <LinkedinIcon className="h-3.5 w-3.5" />
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -103,7 +108,7 @@ export const Footer: React.FC = () => {
         {/* Alt Telif ve Başa Dön Çubuğu */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-rule pt-6 text-xs text-ink-3 sm:flex-row">
           <p>
-            © {year} <span className="font-medium text-ink">{SITE.name}</span>. {t.footer.rights}
+            © {year} <span className="font-medium text-ink">{site.name}</span>. {t.footer.rights}
           </p>
 
           <div className="flex items-center gap-4">

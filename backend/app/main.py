@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.security import assert_secure_runtime
-from app.routers import admin_auth, admin_projects, contact, health, projects
+from app.routers import admin_auth, admin_projects, contact, content, health, projects
 
 # Logging configuration
 logging.basicConfig(
@@ -101,6 +101,7 @@ app.include_router(projects.router)
 app.include_router(admin_auth.router)
 app.include_router(admin_projects.router)
 app.include_router(contact.router)
+app.include_router(content.router)
 
 
 @app.get("/", tags=["root"])

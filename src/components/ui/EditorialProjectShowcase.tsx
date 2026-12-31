@@ -8,6 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { GithubIcon } from './Icons';
+import { fileUrl } from '../../lib/apiClient';
 import { useTranslation } from '../../lib/i18n/LanguageContext';
 import { getLocalizedCategory } from '../../lib/i18n/projectLocalizer';
 import type { Project } from '../../types/project';
@@ -22,7 +23,7 @@ interface EditorialProjectShowcaseProps {
 
 function getProjectScreenshot(project: Project): string {
   if (project.image_url && !project.image_url.includes('opengraph')) {
-    return project.image_url;
+    return fileUrl(project.image_url);
   }
   const key = (project.slug || project.name || '').toLowerCase();
   if (key.includes('staj22001') || key.includes('beacon') || key.includes('rag')) {

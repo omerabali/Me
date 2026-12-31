@@ -21,8 +21,6 @@ services:
         value: "8080"
       - key: GITHUB_OWNER
         value: omerabali
-      - key: GITHUB_AUTO_SYNC
-        value: "false"
       # Yalnızca GitHub Pages adresi: https://omerabali.github.io (Vercel'deki site için gerekmez)
       - key: ALLOWED_ORIGINS
         sync: false
