@@ -24,6 +24,7 @@ type StaticRow = {
   name: string;
   display_name?: string;
   description?: string | null;
+  category?: string;
   url: string;
   homepage?: string | null;
   languages?: string[];
@@ -59,7 +60,7 @@ function mapStaticRow(row: StaticRow, index: number): Project {
     description,
     description_tr: description,
     description_en: description,
-    category: mapCategory(override?.category) || 'software-algo',
+    category: override ? mapCategory(override.category) : row.category || 'software-algo',
     tech_stack: tags,
     tags,
     topics: [],
