@@ -247,6 +247,45 @@ def test_readme_pasted_from_github_is_not_manual(world):
     assert manual() == set()
 
 
+def test_missing_final_newline_is_not_a_hand_edit(world):
+    edited = datetime(2026, 6, 1, tzinfo=timezone.utc)
+    seed(readme_markdown="# ayni", readme_updated_at=edited)
+    world.add("Eski", "# ayni\n")
+    assert sync(world)["kept"] == [] and manual() == set()
+    world.readmes["Eski"], world.repos[0]["pushed_at"] = b"# yeni\n", "2026-07-01T00:00:00Z"
+    assert sync(world)["updated"] == ["Eski"] and db()["Eski"].readme_markdown == "# yeni\n"
+
+
+def test_readmes_stuck_by_a_missing_final_newline_are_released(world):
+    names = ("Degisen", "Ayni", "Elle", "Sabit")
+    for name in names:
+        world.add(name, f"# {name}\n")
+    sync(world)
+    ids = {name: p.id for name, p in db().items()}
+
+    def old_state(rows, s):  # eski sürümün bıraktığı hal
+        rows["Degisen"].readme_markdown, rows["Ayni"].readme_markdown = "# Degisen", "# Ayni"
+        rows["Elle"].readme_markdown = "# kısaltılmış"
+    db(old_state)
+    put(content.MANUAL_KEY, sorted(ids.values()))
+    for i in (0, 2, 3):
+        world.readmes[names[i]], world.repos[i]["pushed_at"] = f"# {names[i]} 2\n".encode(), "2026-07-01T00:00:00Z"
+
+    # README alınamazsa hiçbir şey değişmez, sonraki eşitlemede yeniden denenir
+    world.broken = {"Degisen", "Ayni"}
+    assert sorted(sync(world)["failed"]) == ["Ayni", "Degisen"]
+    assert manual() == set(ids.values()) and db()["Degisen"].readme_markdown == "# Degisen"
+
+    world.broken = set()
+    assert sorted(sync(world)["updated"]) == ["Ayni", "Degisen"]
+    p = db()
+    assert (p["Degisen"].readme_markdown, p["Ayni"].readme_markdown) == ("# Degisen 2\n", "# Ayni\n")
+    # Gerçekten elle yazılan ve panelden "elle yönet" denmiş olan korunur
+    assert (p["Elle"].readme_markdown, p["Sabit"].readme_markdown) == ("# kısaltılmış", "# Sabit\n")
+    assert manual() == {ids["Elle"], ids["Sabit"]}
+    assert sync(world)["updated"] == []
+
+
 def test_settings_pause_the_daily_sync_and_hold_new_repos_as_drafts(world):
     world.add("A", "# a")
     put(content.GITHUB_KEY, {"auto": False, "new_repos": "draft"})

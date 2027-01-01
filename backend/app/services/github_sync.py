@@ -295,6 +295,12 @@ def _needs_readme(repo: Dict[str, Any], entry: Optional[Dict[str, Any]], row: Op
     return repo["pushed_at"] != entry["pushed_at"] or bool(entry["readme_sha"] and not row.readme_markdown)
 
 
+def _wrongly_manual(entries: Dict[str, Dict[str, Any]], rows: List[ProjectDB], manual: set) -> set:
+    """Elle yazılmış sayılan ama GitHub'daki metinden tek farkı sondaki satır sonu olan README'ler (proje id'leri)."""
+    shas = {e["project_id"]: e["readme_sha"] for e in entries.values()}
+    return {r.id for r in rows if r.id in manual and r.readme_markdown and _sha(r.readme_markdown + "\n") == shas.get(r.id)}
+
+
 def _saved_after_push(row: ProjectDB, repo: Dict[str, Any]) -> bool:
     saved = row.readme_updated_at
     if saved is None:
@@ -429,6 +435,8 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
         rows = list((await db.execute(select(ProjectDB))).scalars())
         manual = await content.manual_ids(db)
         owner = await content.github_owner(db)
+    release = _wrongly_manual(entries, rows, manual)
+    manual -= release
 
     # Ağ işi bitene kadar veritabanına yazılmaz
     async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, transport=transport, headers={"User-Agent": "portfolio-sync"}) as client:
@@ -443,7 +451,7 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
         async def load(repo):
             entry = entries.get(str(repo["id"]))
             row = _find_row(repo, entry, rows)
-            needed = _needs_readme(repo, entry, row, manual)
+            needed = _needs_readme(repo, entry, row, manual) or (row is not None and row.id in release)
             is_auto = (entry is None and row is None) or bool(entry and entry.get("auto_card"))
             async with limit:
                 readme = await _fetch_readme(client, owner, repo) if needed else None
@@ -480,6 +488,8 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
         # Bu sırada panelden yapılan değişiklikleri ezmemek için satırlar yeniden okunur
         rows = list((await db.execute(select(ProjectDB))).scalars())
         manual = await content.manual_ids(db)
+        release = _wrongly_manual(entries, rows, manual)
+        manual -= release
         publish_new = (await content.github_settings(db))["new_repos"] == "publish"
         extras = await content.extras(db)
         used = {r.slug for r in rows}
@@ -549,9 +559,11 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
 
             last_sha = entry["readme_sha"] if entry else _sha(readme)
             by_hand = row.id in manual
+            if row.id in release:
+                await content.set_manual(db, [row.id], False)
             if entry is None and readme and row.readme_markdown:
-                if readme == row.readme_markdown:
-                    # Panele GitHub'dan yapıştırılmış; elle yazılmış sayılmaz
+                if readme.strip() == row.readme_markdown.strip():
+                    # Panele GitHub'dan yapıştırılmış (baştaki ve sondaki boşluk sayılmaz); elle yazılmış sayılmaz
                     by_hand = False
                     await content.set_manual(db, [row.id], False)
                 elif not by_hand and _saved_after_push(row, repo):
