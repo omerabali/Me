@@ -361,7 +361,7 @@ export const AdminPage: React.FC = () => {
     setFormForks(0);
     setFormIsPublished(false);
     setFormReadmeMarkdown('');
-    setFormSortOrder(projects.length + 1);
+    setFormSortOrder(0); // sunucu en başa koyar
     setSaveSuccessMsg(null);
     setSaveErrorMsg(null);
     setAutofillHint(null);

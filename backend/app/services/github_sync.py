@@ -301,6 +301,13 @@ def _wrongly_manual(entries: Dict[str, Dict[str, Any]], rows: List[ProjectDB], m
     return {r.id for r in rows if r.id in manual and r.readme_markdown and _sha(r.readme_markdown + "\n") == shas.get(r.id)}
 
 
+def _left_at_the_end(entries: Dict[str, Dict[str, Any]], rows: List[ProjectDB]) -> set:
+    """Yeni projeler sona eklenirken gelmiş ve hâlâ sonda duran projeler (id'leri). Panelden yeri değiştirilenler sayılmaz."""
+    added = {e["project_id"] for e in entries.values() if e.get("auto_card")}
+    others = [r.sort_order or 0 for r in rows if r.id not in added]
+    return {r.id for r in rows if r.id in added and others and (r.sort_order or 0) > max(others)}
+
+
 def _saved_after_push(row: ProjectDB, repo: Dict[str, Any]) -> bool:
     saved = row.readme_updated_at
     if saved is None:
@@ -493,9 +500,10 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
         publish_new = (await content.github_settings(db))["new_repos"] == "publish"
         extras = await content.extras(db)
         used = {r.slug for r in rows}
-        order = max((r.sort_order or 0 for r in rows), default=0)
+        order = min((r.sort_order or 0 for r in rows), default=1)
+        to_top = set() if state.get("newest_first") else _left_at_the_end(entries, rows)  # bir kez yapılır
 
-        # En yeni repo en sonda kalsın diye eskiden yeniye eklenir
+        # Eskiden yeniye gidilir ve her yeni proje en başa konur: en yeni repo en üstte kalır
         for repo, (fetched, languages) in sorted(zip(repos, loaded), key=lambda x: x[0]["created_at"]):
             key = str(repo["id"])
             entry = entries.get(key)
@@ -510,7 +518,7 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
                     continue
                 if readme is None and repo.get("size") == 0:
                     continue  # içi boş repo
-                order += 1
+                order -= 1
                 card = card_from_readme(repo, readme, languages)
                 demo = live_links.best(demo_plans.get(key, []), statuses)
                 row = _new_project(repo, readme, card, demo, _free_slug(repo["name"], used), order, publish_new)
@@ -532,6 +540,9 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
             row.github_url = repo["html_url"]
             row.stars = repo["stargazers_count"]
             row.forks = repo["forks_count"]
+            if row.id in to_top:
+                order -= 1
+                row.sort_order = order
 
             before = row.demo_url
             auto_demo = (entry or {}).get("auto_demo")
@@ -613,7 +624,7 @@ async def _run(state: Dict[str, Any], transport: Optional[httpx.AsyncBaseTranspo
             result["list_time"] = taken_at.isoformat()
         next_due = now + RETRY_AFTER if failed else _next_list(taken_at) if listed else _next_midnight(now)
         # Aynı işlemde kaydedilir: projeler yazılıp durum yazılmadan kalmaz
-        await _finish(db, {"repos": entries, "seen_at": taken_at.isoformat(), "last": result}, next_due)
+        await _finish(db, {"repos": entries, "seen_at": taken_at.isoformat(), "last": result, "newest_first": True}, next_due)
     logger.warning("GitHub eşitlemesi bitti: %s", {k: v for k, v in result.items() if v})
     return result
 

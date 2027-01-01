@@ -27,7 +27,7 @@ from sqlalchemy import select  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
 from app.core.database import AsyncSessionLocal, Base, engine  # noqa: E402
-from app.models.db_models import ProjectDB  # noqa: E402
+from app.models.db_models import ProjectDB, SiteMetricDB  # noqa: E402
 from app.services import content  # noqa: E402
 from app.services import github_sync as gs  # noqa: E402
 from app.services import live_links  # noqa: E402
@@ -175,8 +175,53 @@ def test_new_repo_is_published_and_existing_texts_survive(world):
     old, new = p["Eski"], p["Yeni_Repo"]
     assert (old.title_tr, old.description_tr, old.tags, old.sort_order, old.stars) == ("Benim başlığım", "Benim açıklamam", ["A"], 3, 4)
     assert old.readme_markdown == "# yeni"
-    assert (new.slug, new.title_tr, new.sort_order, new.is_published, new.tags) == ("yeni_repo", "Yeni Proje", 4, True, ["Python", "HTML"])
+    assert (new.slug, new.title_tr, new.sort_order, new.is_published, new.tags) == ("yeni_repo", "Yeni Proje", 2, True, ["Python", "HTML"])
     assert new.description_tr == "Bu proje gelen e-postaları okuyup otel odası ayırır."
+
+
+def test_newest_projects_come_first(world):
+    seed(sort_order=1)
+    for name in ("Eski", "ikinci", "ucuncu"):
+        world.add(name, f"# {name}")
+    sync(world)
+    order = lambda: [p.repo_name for p in sorted(db().values(), key=lambda p: p.sort_order)]  # noqa: E731
+    assert order() == ["ucuncu", "ikinci", "Eski"]
+    world.add("dorduncu", "# dorduncu")
+    sync(world)
+    assert order() == ["dorduncu", "ucuncu", "ikinci", "Eski"]
+
+
+def test_projects_added_to_the_end_before_are_moved_up_once(world):
+    async def go(fn):
+        try:
+            async with AsyncSessionLocal() as s:
+                await fn(s)
+                await s.commit()
+        finally:
+            await engine.dispose()
+
+    async def old_state(s):
+        row = (await s.execute(select(SiteMetricDB).where(SiteMetricDB.metric_key == "github_sync"))).scalar_one()
+        row.metric_value = {k: v for k, v in row.metric_value.items() if k != "newest_first"}
+
+    def place(**orders):
+        async def fn(s):
+            for p in (await s.execute(select(ProjectDB))).scalars():
+                p.sort_order = orders[p.repo_name]
+        asyncio.run(go(fn))
+
+    order = lambda: [p.repo_name for p in sorted(db().values(), key=lambda p: p.sort_order)]  # noqa: E731
+    seed(sort_order=5)
+    for name in ("Eski", "ortada", "a", "b"):
+        world.add(name, f"# {name}")
+    sync(world)
+    place(Eski=5, ortada=2, a=6, b=7)  # "ortada" panelden yukarı taşınmış
+    asyncio.run(go(old_state))
+    sync(world)
+    assert order() == ["b", "a", "ortada", "Eski"]
+    place(Eski=1, ortada=2, a=3, b=4)  # sonradan panelde verilen sıra bozulmaz
+    sync(world)
+    assert order() == ["Eski", "ortada", "a", "b"]
 
 
 def test_readme_failure_never_erases_the_stored_one_and_is_retried(world):

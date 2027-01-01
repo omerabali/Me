@@ -6,7 +6,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -74,10 +74,9 @@ async def create_project(
     now = datetime.now(timezone.utc)
     readme_updated = now if clean_readme else None
 
-    # Eğer sort_order verilmediyse en sona ekle
-    max_order_result = await db.execute(select(ProjectDB.sort_order).order_by(ProjectDB.sort_order.desc()).limit(1))
-    current_max = max_order_result.scalar() or 0
-    sort_order = data.sort_order if data.sort_order > 0 else current_max + 1
+    # Eğer sort_order verilmediyse en başa ekle
+    first = (await db.execute(select(func.min(ProjectDB.sort_order)))).scalar()
+    sort_order = data.sort_order if data.sort_order > 0 else (1 if first is None else first - 1)
 
     project = ProjectDB(
         slug=slug,
