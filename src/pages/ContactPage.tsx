@@ -71,16 +71,17 @@ export const ContactPage: React.FC = () => {
       });
       saved = res.ok && (await res.json()).success === true;
     } catch {
-      // Backend kapalıysa bile e-posta akışına devam et; kaydedilmediği aşağıda gösterilir
+      // Kaydedilemedi: aşağıda e-posta taslağı açılır ve hata gösterilir
     }
 
-    // 2. E-posta istemcisini hazırla ve tetikle
-    const subject = encodeURIComponent(`${values.name} — ${t.contact.mailSubject}`);
-    const body = encodeURIComponent(
-      `${values.message}\n\n${values.name} (${values.email})`
-    );
-
-    window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
+    // 2. Kaydedildiyse bildirimi sunucu gönderir; kaydedilemediyse ziyaretçinin e-posta uygulamasında taslak aç
+    if (!saved) {
+      const subject = encodeURIComponent(`${values.name} — ${t.contact.mailSubject}`);
+      const body = encodeURIComponent(
+        `${values.message}\n\n${values.name} (${values.email})`
+      );
+      window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
+    }
     setIsSubmitting(false);
     setSaveFailed(!saved);
     setSubmitted(saved);

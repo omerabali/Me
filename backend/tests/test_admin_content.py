@@ -196,3 +196,38 @@ def test_panel_sections_match_the_form():
     from app.services import content
     schema = (Path(__file__).resolve().parents[2] / "src/lib/content/schema.ts").read_text(encoding="utf8")
     assert set(re.findall(r"^    key: '(\w+)'", schema, re.M)) == content.PUBLIC_KEYS
+
+
+def test_message_is_mailed_to_the_owner(c, monkeypatch):
+    from app.services import notify
+    sent = []
+
+    async def post(headers, body):
+        sent.append((headers, body))
+        return httpx.Response(status)
+
+    monkeypatch.setattr(notify, "_post", post)
+    form = {"name": "Ali\r\nBcc: x", "email": "Ali@example.com", "message": "Merhaba, iş teklifi"}
+
+    monkeypatch.setattr(settings, "RESEND_API_KEY", None)
+    assert c.post("/api/contact", json=form).status_code == 200 and sent == []
+
+    monkeypatch.setattr(settings, "RESEND_API_KEY", " re_test\n")
+    status = 200
+    assert c.post("/api/contact", json=form).status_code == 200
+    headers, body = sent[0]
+    assert headers == {"Authorization": "Bearer re_test"}
+    assert body["to"] == [settings.CONTACT_NOTIFY_EMAIL] and body["reply_to"] == "ali@example.com"
+    assert body["subject"] == "Siteden yeni mesaj: Ali Bcc: x" and "Merhaba, iş teklifi" in body["text"]
+
+    # Resend hata verse de bağlantı kopsa da mesaj kaydedilir ve form başarılı görünür
+    status = 403
+    assert c.post("/api/contact", json=form).json()["success"] is True
+
+    async def broken(headers, body):
+        raise httpx.ConnectError("x")
+
+    monkeypatch.setattr(notify, "_post", broken)
+    assert c.post("/api/contact", json=form).json()["success"] is True
+    login(c)
+    assert len(c.get("/api/admin/messages").json()) == 4

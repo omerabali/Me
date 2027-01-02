@@ -593,10 +593,10 @@ export const translations: Record<Language, Translations> = {
       messageRequired: 'Lütfen mesajınızı yazın.',
       messageMin: 'Mesajınız en az 10 karakter olmalıdır.',
       sendButton: 'Mesajı Gönder',
-      sending: 'Kaydediliyor...',
-      successTitle: 'Mesajınız Kaydedildi!',
+      sending: 'Gönderiliyor...',
+      successTitle: 'Mesajınız Gönderildi!',
       successDesc:
-        'E-posta uygulamanız da açıldıysa, hazır taslağı oradan ayrıca gönderebilirsiniz.',
+        'Teşekkürler. En kısa sürede e-posta adresinize dönüş yapacağım.',
       saveFailed:
         'Mesajınız kaydedilemedi. E-posta uygulamanızda açılan taslağı gönderebilir, yukarıdaki adrese yazabilir veya biraz sonra tekrar deneyebilirsiniz.',
       sendAnother: 'Yeni Mesaj Gönder',
@@ -1024,10 +1024,10 @@ export const translations: Record<Language, Translations> = {
       messageRequired: 'Please write your message.',
       messageMin: 'Your message must be at least 10 characters.',
       sendButton: 'Send Message',
-      sending: 'Saving...',
-      successTitle: 'Message Saved!',
+      sending: 'Sending...',
+      successTitle: 'Message Sent!',
       successDesc:
-        'If your email app opened as well, you can also send the prepared draft from there.',
+        'Thank you. I will get back to you by email as soon as I can.',
       saveFailed:
         'Your message could not be saved. You can send the draft opened in your email app, write to the address above, or try again in a moment.',
       sendAnother: 'Send Another Message',

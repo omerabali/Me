@@ -1,11 +1,12 @@
 import logging
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.models.db_models import ContactMessageDB
+from app.services.notify import notify_contact
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ class ContactResponse(BaseModel):
 )
 async def submit_contact_message(
     payload: ContactRequest,
+    background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     try:
@@ -46,6 +48,8 @@ async def submit_contact_message(
         await db.commit()
         await db.refresh(msg)
         logger.info(f"Saved contact message #{msg.id} from {payload.name} ({payload.email})")
+        # Yanıt gönderildikten sonra çalışır; ziyaretçi e-postayı beklemez
+        background.add_task(notify_contact, msg.id, msg.name, msg.email, msg.message, msg.subject)
         return ContactResponse(
             success=True,
             message="Mesajınız başarıyla kaydedildi.",

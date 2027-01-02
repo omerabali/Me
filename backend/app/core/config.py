@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     )
     GITHUB_OWNER: str = Field(default="omerabali", description="GitHub username or org for image resolution")
 
+    # İletişim formu bildirimi (Resend). Anahtar yoksa e-posta gönderilmez, mesaj yalnızca panele düşer.
+    RESEND_API_KEY: Optional[str] = Field(default=None, description="Resend API key")
+    # Kendi alan adın Resend'de doğrulanana kadar yalnızca Resend hesabının kendi adresine gönderilebilir
+    CONTACT_NOTIFY_EMAIL: str = Field(default="omerabali09@gmail.com", description="Receives contact form messages")
+    CONTACT_FROM: str = Field(default="Portfolyo <onboarding@resend.dev>", description="Sender of the notification")
+
     # Cache Settings (in seconds)
     CACHE_TTL_SECONDS: int = 60
 
